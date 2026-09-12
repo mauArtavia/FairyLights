@@ -4,6 +4,19 @@
 #include <SDL2/SDL.h>
 
 /**
+ * @struct Vector2
+ * @brief Represents a two-dimensional position.
+ * 
+ * This structure is currently used for both world and screen
+ * coordinates. Keeping the representation simple allows the 
+ * prototype to evolve without introducing unnecesary abstractions.
+ */
+struct Vector2 {
+  float x;
+  float y;
+};
+
+/**
  * @class Game
  * @brief Controls the main lifecycle and execution of Fairy Lights.
  * 
@@ -67,6 +80,26 @@ class Game {
     void render();
 
     /**
+     * @brief Converts world coordinates into screen coordinates.
+     * 
+     * The game uses a 2D isometric projection. World coordinates are
+     * kept independent from the actual screen resolution.
+     * 
+     * @param x X coordinate in the world.
+     * @param y Y coordinate in the world.
+     * @return Corresponding screen position.
+     */
+    Vector2 worldToScreen(float x, float y) const;
+
+    /**
+     * @brief Draws a single isometric tile.
+     * 
+     * @param x X coordinate of the tile in the world.
+     * @param y Y coordinate of the tile in the world.
+     */
+    void drawIsometricTile(int x, int y);
+
+    /**
      * @brief Indicates whether the game loop should continue running.
      */
     bool running;
@@ -80,6 +113,26 @@ class Game {
      * @brief Renderer used to draw the game.
      */
     SDL_Renderer* renderer;
+
+    /**
+     * @brief Width of an isometric tile in the screen pixels.
+     */
+    static constexpr int TILE_WIDTH = 64;
+
+    /**
+     * @brief Height of an isometric tile in the screen pixels.
+     */
+    static constexpr int TILE_HEIGHT = 32;
+
+    /**
+     * @brief Number of tiles along the world's X axis.
+     */
+    static constexpr int WORLD_WIDTH = 10;
+
+    /**
+     * @brief Number of tiles along the world's Y axis.
+     */
+    static constexpr int WORLD_HEIGHT = 8;
 };
 
 #endif  // sFAIRY_LIGHTS_GAME_H

@@ -26,7 +26,7 @@ on limited visibility and light management can be fun.
 
 ## Current Status
 
-### Prototype 0.0.2 — Game Lifecycle
+### Prototype 0.0.3 — Isometric Foundation
 
 The project currently provides:
 
@@ -36,26 +36,60 @@ The project currently provides:
 * SDL window creation
 * SDL renderer
 * Basic event loop
-* Black frame rendering
 * Encapsulated game lifecycle
 * RAII-based SDL resource management
-* Proper resource cleanup
-
-### Next Milestone
-
-**Prototype 0.0.3 — Isometric Foundation**
-
-The next milestone will establish the foundation required for the
-2D isometric world, including:
-
 * World coordinate system
-* World-to-screen coordinate conversion
+* World-to-screen isometric coordinate conversion
 * Isometric tile representation
-* Basic room geometry
+* Basic test world grid
 * Isometric rendering
 * Correct rendering order
 
-The player will be implemented after this foundation is established.
+The current prototype renders a `10 × 8` isometric test world using
+`64 × 32` tiles.
+
+The player has not been implemented yet.
+
+### Completed Milestones
+
+#### Prototype 0.0.2 — Game Lifecycle
+
+Established the basic application structure and SDL2 lifecycle.
+
+* SDL2 initialization
+* Window creation
+* Renderer creation
+* Main game loop
+* Event processing
+* Rendering pipeline
+* Resource cleanup
+* `Game` class responsible for application lifecycle
+
+#### Prototype 0.0.3 — Isometric Foundation
+
+Established the foundation required to represent and render the game
+world using a 2D isometric perspective.
+
+* World coordinates independent from screen coordinates
+* World-to-screen coordinate conversion
+* Isometric tile projection
+* Basic `10 × 8` test world
+* Isometric tile rendering
+* Correct frame rendering order
+
+### Next Milestone
+
+**Prototype 0.0.4 — Basic Room**
+
+The next milestone will transform the current test grid into a basic
+playable room representation, including:
+
+* Floor representation
+* Room boundaries
+* Basic room geometry
+* Exit location
+
+The player will be introduced after the room foundation is established.
 
 ## Development Rules
 
@@ -85,6 +119,10 @@ Game-specific systems are implemented by the project itself.
 The `Game` class currently coordinates the main application lifecycle,
 including SDL initialization, the game loop, event processing,
 rendering, and resource cleanup.
+
+The game world uses logical world coordinates that are converted to
+screen coordinates through an isometric projection before being
+rendered by SDL2.
 
 The architecture will intentionally evolve alongside the prototype
 instead of being fully designed in advance.
