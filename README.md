@@ -26,7 +26,7 @@ on limited visibility and light management can be fun.
 
 ## Current Status
 
-### Prototype 0.0.3 — Isometric Foundation
+### Prototype 0.0.4 — Basic Room
 
 The project currently provides:
 
@@ -41,11 +41,15 @@ The project currently provides:
 * World coordinate system
 * World-to-screen isometric coordinate conversion
 * Isometric tile representation
-* Basic test world grid
-* Isometric rendering
+* Basic `8 × 6` room
+* Floor representation
+* Room boundaries
+* Isometric walls with basic height
+* Defined room exit
+* Visual exit representation
 * Correct rendering order
 
-The current prototype renders a `10 × 8` isometric test world using
+The current prototype renders a basic `8 × 6` isometric room using
 `64 × 32` tiles.
 
 The player has not been implemented yet.
@@ -77,19 +81,34 @@ world using a 2D isometric perspective.
 * Isometric tile rendering
 * Correct frame rendering order
 
+#### Prototype 0.0.4 — Basic Room
+
+Transformed the isometric test grid into the first recognizable
+game room.
+
+* `8 × 6` room dimensions
+* Floor and boundary distinction
+* Basic wall height
+* Isometric wall geometry
+* Defined exit coordinates
+* Visually highlighted exit
+* Room geometry built using SDL2 primitives
+
 ### Next Milestone
 
-**Prototype 0.0.4 — Basic Room**
+**Prototype 0.0.5 — Player**
 
-The next milestone will transform the current test grid into a basic
-playable room representation, including:
+The next milestone will introduce the player into the isometric room,
+including:
 
-* Floor representation
-* Room boundaries
-* Basic room geometry
-* Exit location
+* Player world position
+* Player rendering
+* Keyboard movement
+* Room boundary constraints
+* Exit detection
 
-The player will be introduced after the room foundation is established.
+The lantern and visibility system will be implemented after basic
+player movement is established.
 
 ## Development Rules
 
@@ -124,6 +143,11 @@ The game world uses logical world coordinates that are converted to
 screen coordinates through an isometric projection before being
 rendered by SDL2.
 
+The current room is represented using a minimal set of world
+coordinates and constants. Room geometry and rendering remain inside
+the existing game structure until additional complexity justifies
+further separation.
+
 The architecture will intentionally evolve alongside the prototype
 instead of being fully designed in advance.
 
@@ -141,3 +165,9 @@ FairyLights/
 ├── CMakeLists.txt
 └── README.md
 ```
+
+---
+
+<div align="center" style="font-size: 10px;">
+  <i> @mArtavia.Dev - Mauricio Artavia Monge </i>
+</div>

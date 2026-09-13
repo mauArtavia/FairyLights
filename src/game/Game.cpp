@@ -124,8 +124,8 @@ void Game::render() {
   /*
    * Draw the current test world.
    */
-  for (int y = 0; y < WORLD_HEIGHT; ++y) {
-    for (int x = 0; x < WORLD_WIDTH; ++x) {
+  for (int y = 0; y < ROOM_HEIGHT; ++y) {
+    for (int x = 0; x < ROOM_WIDTH; ++x) {
       drawIsometricTile(x,y);
     }
   }
@@ -158,6 +158,16 @@ Vector2 Game::worldToScreen(float x, float y) const {
 }
 
 void Game::drawIsometricTile(int x, int y) {
+  const bool isBoundary =
+    x == 0 ||
+    x == ROOM_WIDTH - 1 ||
+    y == 0 ||
+    y == ROOM_HEIGHT - 1;
+  
+  const bool isExit = 
+    x == EXIT_X &&
+    y == EXIT_Y;
+  
   const Vector2 center = worldToScreen(
     static_cast<float>(x),
     static_cast<float>(y)
@@ -199,12 +209,90 @@ void Game::drawIsometricTile(int x, int y) {
     }
   };
 
-  /*
-   * Draw only the outline for now.
-   *
-   * Using outlines instead of filled tiles makes the coordinate
-   * system easier to inspect while developing the foundation.
-   */
-  SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
+  if (isExit) {
+    /*
+     * The exit is currently represented as a hightlighted
+     * boundary tile. It's gameplay behavior will be added later.
+     */
+    SDL_SetRenderDrawColor(renderer, 255, 255, 0, 255);
+  } else if (isBoundary) {
+    /*
+     * Boundary tiles represent the walls of the room.
+     */
+    SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
+  } else {
+    /*
+     * Interior tiles represent the floor.
+     */
+    SDL_SetRenderDrawColor(renderer, 100, 100, 100, 255);
+  }
+
   SDL_RenderDrawLines(renderer, points, 5);
+
+  if (isBoundary) {
+    /*
+     * Create the lower vertices of the wall by extending
+     * the left and right sides vertically.
+     */
+    const SDL_Point wallPoints[] = {
+      {
+        points[1].x,
+        points[1].y + WALL_HEIGHT
+      },
+      {
+        points[2].x,
+        points[2].y + WALL_HEIGHT
+      },
+      {
+        points[3].x,
+        points[3].y + WALL_HEIGHT
+      },
+      {
+        points[0].x,
+        points[0].y + WALL_HEIGHT
+      },
+      {
+        points[1].x,
+        points[1].y + WALL_HEIGHT
+      }
+    };
+
+    SDL_RenderDrawLines(renderer, wallPoints, 5);
+
+    /*
+     * Connect the upper and lower vertices to create
+     * the visible vertical faces.
+     */
+    SDL_RenderDrawLine(
+      renderer,
+      points[1].x,
+      points[1].y,
+      wallPoints[0].x,
+      wallPoints[0].y
+    );
+
+    SDL_RenderDrawLine(
+      renderer,
+      points[2].x,
+      points[2].y,
+      wallPoints[1].x,
+      wallPoints[1].y
+    );
+
+    SDL_RenderDrawLine(
+      renderer,
+      points[3].x,
+      points[3].y,
+      wallPoints[2].x,
+      wallPoints[2].y
+    );
+
+    SDL_RenderDrawLine(
+      renderer,
+      points[0].x,
+      points[0].y,
+      wallPoints[3].x,
+      wallPoints[3].y
+    );
+  }
 }

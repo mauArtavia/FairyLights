@@ -125,14 +125,29 @@ class Game {
     static constexpr int TILE_HEIGHT = 32;
 
     /**
-     * @brief Number of tiles along the world's X axis.
+     * @brief Width of the first test room in world tiles.
      */
-    static constexpr int WORLD_WIDTH = 10;
+    static constexpr int ROOM_WIDTH = 8;
 
     /**
-     * @brief Number of tiles along the world's Y axis.
+     * @brief Height of the first test room in tiles.
      */
-    static constexpr int WORLD_HEIGHT = 8;
+    static constexpr int ROOM_HEIGHT = 6;
+
+    /**
+     * @brief Height of the room walls in screen pixels.
+     */
+    static constexpr int WALL_HEIGHT = 32;
+
+    /**
+     * @brief X coordinate of the room exit.
+     */
+    static constexpr int EXIT_X = ROOM_WIDTH - 1;
+
+    /**
+     * @brief Y coordinate of the room exit.
+     */
+    static constexpr int EXIT_Y = ROOM_HEIGHT / 2;
 };
 
 #endif  // sFAIRY_LIGHTS_GAME_H
