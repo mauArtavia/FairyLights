@@ -26,7 +26,7 @@ on limited visibility and light management can be fun.
 
 ## Current Status
 
-### Prototype 0.0.4 — Basic Room
+### Prototype 0.0.5 — Player
 
 The project currently provides:
 
@@ -48,11 +48,24 @@ The project currently provides:
 * Defined room exit
 * Visual exit representation
 * Correct rendering order
+* Player world position
+* Temporary player representation
+* Keyboard movement using WASD
+* Frame-independent movement using delta time
+* Normalized diagonal movement
+* Basic room boundary constraints
+* Exit proximity detection
+* Basic victory condition
 
 The current prototype renders a basic `8 × 6` isometric room using
 `64 × 32` tiles.
 
-The player has not been implemented yet.
+The player can move around the room and reach the exit to complete
+the prototype.
+
+The player and room are currently represented using basic SDL2
+primitives. Visual assets and the lighting system will be introduced
+in later milestones.
 
 ### Completed Milestones
 
@@ -94,21 +107,35 @@ game room.
 * Visually highlighted exit
 * Room geometry built using SDL2 primitives
 
-### Next Milestone
+#### Prototype 0.0.5 — Player
 
-**Prototype 0.0.5 — Player**
-
-The next milestone will introduce the player into the isometric room,
-including:
+Introduced the first playable interaction with the room.
 
 * Player world position
-* Player rendering
-* Keyboard movement
-* Room boundary constraints
-* Exit detection
+* Temporary player rendering
+* WASD movement
+* Frame-independent movement using delta time
+* Normalized diagonal movement
+* Basic room boundary constraints
+* Exit proximity detection
+* Basic victory condition
 
-The lantern and visibility system will be implemented after basic
-player movement is established.
+### Next Milestone
+
+**Prototype 0.0.6 — Lantern & Visibility**
+
+The next milestone will introduce the defining mechanic of Fairy Lights:
+
+* Player lantern
+* Limited visibility around the player
+* Dark room environment
+* Light radius
+* Basic light masking
+* Initial exploration under limited visibility
+
+The goal is to test the core gameplay concept:
+
+> **Is it fun to explore and escape a room when you can only see what your lantern illuminates?**
 
 ## Development Rules
 
@@ -144,9 +171,9 @@ screen coordinates through an isometric projection before being
 rendered by SDL2.
 
 The current room is represented using a minimal set of world
-coordinates and constants. Room geometry and rendering remain inside
-the existing game structure until additional complexity justifies
-further separation.
+coordinates and constants. Room geometry, player logic, and rendering
+remain inside the existing game structure until additional complexity
+justifies further separation.
 
 The architecture will intentionally evolve alongside the prototype
 instead of being fully designed in advance.

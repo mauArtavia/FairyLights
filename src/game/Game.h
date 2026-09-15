@@ -92,12 +92,32 @@ class Game {
     Vector2 worldToScreen(float x, float y) const;
 
     /**
+     * @brief Player position in world coordinates.
+     */
+    Vector2 playerPosition;
+
+    /**
      * @brief Draws a single isometric tile.
      * 
      * @param x X coordinate of the tile in the world.
      * @param y Y coordinate of the tile in the world.
      */
     void drawIsometricTile(int x, int y);
+
+    /**
+     * @brief Draws the player at its current world position.
+     */
+    void drawPlayer();
+
+    /**
+     * @brief Updates the player's position based on keyboard input.
+     */
+    void updatePlayer();
+
+    /**
+     * @brief Checks whether the player has reached the room exit.
+    */
+   void checkExit();
 
     /**
      * @brief Indicates whether the game loop should continue running.
@@ -140,6 +160,16 @@ class Game {
     static constexpr int WALL_HEIGHT = 32;
 
     /**
+     * @brief Initial X coordinate of the player in the room.
+     */
+    static constexpr float PLAYER_START_X = ROOM_WIDTH / 2.0f;
+
+    /**
+     * @brief Initial Y coordinate of the player in the room.
+     */
+    static constexpr float PLAYER_START_Y = ROOM_HEIGHT / 2.0f;
+
+    /**
      * @brief X coordinate of the room exit.
      */
     static constexpr int EXIT_X = ROOM_WIDTH - 1;
@@ -148,6 +178,31 @@ class Game {
      * @brief Y coordinate of the room exit.
      */
     static constexpr int EXIT_Y = ROOM_HEIGHT / 2;
+
+    /**
+     * @brief Minimum X coordinate the player can occupy.
+     */
+    static constexpr float PLAYER_MIN_X = 1.0f;
+
+    /**
+     * @brief Maximum X coordinate the player can occupy.
+     */
+    static constexpr float PLAYER_MAX_X = ROOM_WIDTH - 2.0f;
+
+    /**
+     * @brief Minimum Y coordinate the player can occupy.
+     */
+    static constexpr float PLAYER_MIN_Y = 1.0f;
+
+    /**
+     * @brief Maximum Y coordinate the player can occupy.
+     */
+    static constexpr float PLAYER_MAX_Y = ROOM_HEIGHT - 2.0f;
+
+    /**
+     * @brief Time elapsed since the previous frame, in seconds.
+     */
+    float deltaTime;
 };
 
 #endif  // sFAIRY_LIGHTS_GAME_H

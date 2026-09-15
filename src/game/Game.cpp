@@ -1,11 +1,17 @@
 #include "Game.h"
 
+#include <cmath>
 #include <iostream>
 
 Game::Game()
     : running(false),
       window(nullptr),
-      renderer(nullptr) { }
+      renderer(nullptr),
+      playerPosition{
+        PLAYER_START_X,
+        PLAYER_START_Y
+      },
+      deltaTime(0.0f) { }
 
 Game::~Game() {
   if (renderer != nullptr) {
@@ -86,7 +92,19 @@ int Game::run() {
     return 1;
   }
 
+  Uint64 previousTime = SDL_GetPerformanceCounter();
+
   while (running) {
+    const Uint64 currentTime = SDL_GetPerformanceCounter();
+    
+    deltaTime = static_cast<float>(
+        currentTime - previousTime
+      ) / static_cast<float>(
+        SDL_GetPerformanceFrequency()
+      );
+    
+    previousTime = currentTime;
+
     processEvents();
     update();
     render();
@@ -106,11 +124,84 @@ void Game::processEvents() {
 }
 
 void Game::update() {
+  updatePlayer();
+  checkExit();
+}
+
+void Game::updatePlayer() {
+  const Uint8* keyboardState = SDL_GetKeyboardState(nullptr);
+
+  constexpr float PLAYER_SPEED = 2.5f;
+
+  Vector2 movement{ 0.0f, 0.0f };
+
+  if (keyboardState[SDL_SCANCODE_W]) {
+    movement.y -= 1.0f;
+  }
+  if (keyboardState[SDL_SCANCODE_S]) {
+    movement.y += 1.0f;
+  }
+  if (keyboardState[SDL_SCANCODE_A]) {
+    movement.x -= 1.0f;
+  }
+  if (keyboardState[SDL_SCANCODE_D]) {
+    movement.x += 1.0f;
+  }
+
   /*
-   * Gameplay and simulation logic will be implemented here.
-   *
-   * At the current prototype stage there is nothing to update.
+   * Normalize the movement vector so diagonal movement
+   * does not become faster than horizontal or vertical movement.
    */
+  const float magnitude = std::sqrt(
+    movement.x * movement.x + movement.y * movement.y
+  );
+
+  if (magnitude > 0.0f) {
+    movement.x /= magnitude;
+    movement.y /= magnitude;
+  }
+
+  playerPosition.x += movement.x * PLAYER_SPEED * deltaTime;
+  playerPosition.y += movement.y * PLAYER_SPEED * deltaTime;
+
+  /*
+   * Keep the player inside the playable area of the room.
+   */
+  if (playerPosition.x < PLAYER_MIN_X) {
+    playerPosition.x = PLAYER_MIN_X;
+  }
+
+  if (playerPosition.x > PLAYER_MAX_X) {
+    playerPosition.x = PLAYER_MAX_X;
+  }
+
+  if (playerPosition.y < PLAYER_MIN_Y) {
+    playerPosition.y = PLAYER_MIN_Y;
+  }
+
+  if (playerPosition.y > PLAYER_MAX_Y) {
+    playerPosition.y = PLAYER_MAX_Y;
+  }
+}
+
+void Game::checkExit() {
+  constexpr float EXIT_RADIUS = 1.0f;
+
+  const float exitX = static_cast<float>(EXIT_X - 1);
+  const float exitY = static_cast<float>(EXIT_Y);
+
+  const float dx = playerPosition.x - static_cast<float>(EXIT_X);
+  const float dy = playerPosition.y - static_cast<float>(EXIT_Y);
+
+  const float distanceSquared =
+    dx * dx +
+    dy * dy;
+  
+  if (distanceSquared <= EXIT_RADIUS * EXIT_RADIUS) {
+    std::cout << "You escaped the room!" << std::endl;
+
+    running = false;
+  }
 }
 
 void Game::render() {
@@ -129,6 +220,12 @@ void Game::render() {
       drawIsometricTile(x,y);
     }
   }
+
+  /*
+   * Draw the player after the room so that the player
+   * appears above the floor geometry.
+   */
+  drawPlayer();
 
   /*
    * Present the completed frame to the display.
@@ -295,4 +392,29 @@ void Game::drawIsometricTile(int x, int y) {
       wallPoints[3].y
     );
   }
+}
+
+void Game::drawPlayer() {
+  const Vector2 screenPosition = worldToScreen(
+    playerPosition.x,
+    playerPosition.y
+  );
+
+  /*
+   * The player is currently represented by a simple
+   * rectangle. This is only a temporary visual representation.
+   */
+  const int playerWidth = 16;
+  const int playerHeight = 24;
+
+  SDL_Rect playerRect {
+    static_cast<int>(screenPosition.x - playerWidth / 2),
+    static_cast<int>(screenPosition.y - playerHeight),
+
+    playerWidth,
+    playerHeight
+  };
+
+  SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
+  SDL_RenderFillRect(renderer, &playerRect);
 }
