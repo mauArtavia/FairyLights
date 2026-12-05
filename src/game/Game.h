@@ -1,29 +1,31 @@
 #ifndef FAIRY_LIGHTS_GAME_H
 #define FAIRY_LIGHTS_GAME_H
 
+#include "systems/LightingSystem.h"
+
 #include <SDL2/SDL.h>
 
 /**
  * @struct Vector2
  * @brief Represents a two-dimensional position.
- * 
+ *
  * This structure is currently used for both world and screen
- * coordinates. Keeping the representation simple allows the 
+ * coordinates. Keeping the representation simple allows the
  * prototype to evolve without introducing unnecesary abstractions.
  */
 struct Vector2 {
-  float x;
-  float y;
+    float x;
+    float y;
 };
 
 /**
  * @class Game
  * @brief Controls the main lifecycle and execution of Fairy Lights.
- * 
+ *
  * The Game class is responsible for initializing SDL, managing the
  * application's window and renderer, running the main game loop,
  * and releasing the resources acquire during initialization.
- * 
+ *
  * Game-specific systems will be introduced gradually as the prototype
  * evolves. The class should remain responsible for coordinating the
  * game rather than implementing every individual system itself.
@@ -32,7 +34,7 @@ class Game {
   public:
     /**
      * @brief Constructs a Game instance.
-     * 
+     *
      * The constructor only establishes the initial object state.
      * SDL resources are initialized explicity through initialize().
      */
@@ -45,21 +47,21 @@ class Game {
 
     /**
      * @brief Initializes SDL and creates the game window and renderer.
-     * 
+     *
      * @return true if initialization succeds, false otherwise.
      */
     bool initialize();
 
     /**
      * @brief Runs the main game loop.
-     * 
+     *
      * The loop continously processes events and renders frames
      * until the application receives a request to close.
-     * 
+     *
      * @return 0 when the game exits normally.
      */
     int run();
-  
+
   private:
     /**
      * @brief Processes pending SDL events.
@@ -68,7 +70,7 @@ class Game {
 
     /**
      * @brief Updates the game state.
-     * 
+     *
      * This method is intentionally empty during the current prototype
      * stage. Gameplay logic will be introduced here later.
      */
@@ -81,10 +83,10 @@ class Game {
 
     /**
      * @brief Converts world coordinates into screen coordinates.
-     * 
+     *
      * The game uses a 2D isometric projection. World coordinates are
      * kept independent from the actual screen resolution.
-     * 
+     *
      * @param x X coordinate in the world.
      * @param y Y coordinate in the world.
      * @return Corresponding screen position.
@@ -98,7 +100,7 @@ class Game {
 
     /**
      * @brief Draws a single isometric tile.
-     * 
+     *
      * @param x X coordinate of the tile in the world.
      * @param y Y coordinate of the tile in the world.
      */
@@ -116,8 +118,8 @@ class Game {
 
     /**
      * @brief Checks whether the player has reached the room exit.
-    */
-   void checkExit();
+     */
+    void checkExit();
 
     /**
      * @brief Indicates whether the game loop should continue running.
@@ -133,6 +135,11 @@ class Game {
      * @brief Renderer used to draw the game.
      */
     SDL_Renderer* renderer;
+
+    /**
+     * @brief Manages dynamic lighting and environmental darkness.
+     */
+    LightingSystem lightingSystem;
 
     /**
      * @brief Width of an isometric tile in the screen pixels.
@@ -205,4 +212,4 @@ class Game {
     float deltaTime;
 };
 
-#endif  // sFAIRY_LIGHTS_GAME_H
+#endif // FAIRY_LIGHTS_GAME_H

@@ -8,64 +8,55 @@ A small 2D isometric puzzle game about light, darkness, and resource management.
 
 ## About
 
-Fairy Lights is an experimental game project developed from scratch
-using C++ and SDL2, without a traditional game engine.
+Fairy Lights is an experimental game project developed from scratch using C++ and SDL2, without a traditional game engine.
 
-The game is presented in a 2D isometric perspective and focuses on
-limited visibility, light management, exploration, and puzzle solving.
+The game is presented in a 2D isometric perspective and focuses on limited visibility, light management, exploration, and puzzle solving.
 
-The main goal is to explore whether a simple gameplay concept based
-on limited visibility and light management can be fun.
+The main goal is to explore whether a simple gameplay concept based on limited visibility and light management can be fun.
 
 ## Tech Stack
 
-* C++17
-* SDL2
-* CMake
-* Git
+- C++17
+- SDL2
+- CMake
+- Git
 
 ## Current Status
 
-### Prototype 0.0.5 — Player
+### Prototype 0.0.6 — Lantern & Visibility
 
 The project currently provides:
 
-* C++17 project configuration
-* CMake build system
-* SDL2 initialization
-* SDL window creation
-* SDL renderer
-* Basic event loop
-* Encapsulated game lifecycle
-* RAII-based SDL resource management
-* World coordinate system
-* World-to-screen isometric coordinate conversion
-* Isometric tile representation
-* Basic `8 × 6` room
-* Floor representation
-* Room boundaries
-* Isometric walls with basic height
-* Defined room exit
-* Visual exit representation
-* Correct rendering order
-* Player world position
-* Temporary player representation
-* Keyboard movement using WASD
-* Frame-independent movement using delta time
-* Normalized diagonal movement
-* Basic room boundary constraints
-* Exit proximity detection
-* Basic victory condition
+- C++17 project configuration
+- CMake build system
+- SDL2 initialization and resource management
+- Encapsulated game lifecycle
+- Main game loop and event processing
+- World coordinate system
+- World-to-screen isometric coordinate conversion
+- Isometric tile representation
+- Basic `8 × 6` room
+- Floor representation and room boundaries
+- Isometric walls with basic height
+- Defined and visually represented room exit
+- Player world position and rendering
+- Keyboard movement using WASD
+- Frame-independent movement using delta time
+- Normalized diagonal movement
+- Basic room boundary constraints
+- Exit proximity detection and victory condition
+- Player-centered radial lighting
+- Smooth transition between illuminated and dark areas
+- Darkness overlay rendered over the game world
+- Independent `LightingSystem` component
 
-The current prototype renders a basic `8 × 6` isometric room using
-`64 × 32` tiles.
+The current prototype renders an `8 × 6` isometric room using `64 × 32` tiles.
 
-The player can move around the room and reach the exit to complete
-the prototype.
+The player can move around the room, illuminate the surrounding area, and reach the exit to complete the prototype.
 
-The player and room are currently represented using basic SDL2
-primitives. Visual assets and the lighting system will be introduced
-in later milestones.
+The lighting system currently uses a radial darkness mask centered on the player's screen position. The mask is generated using a smooth intensity curve and rendered as an SDL2 texture.
+
+The room and player are still represented using basic SDL2 primitives. Visual assets, puzzle mechanics, and additional lighting abilities remain future development goals.
 
 ### Completed Milestones
 
@@ -73,69 +64,68 @@ in later milestones.
 
 Established the basic application structure and SDL2 lifecycle.
 
-* SDL2 initialization
-* Window creation
-* Renderer creation
-* Main game loop
-* Event processing
-* Rendering pipeline
-* Resource cleanup
-* `Game` class responsible for application lifecycle
+- SDL2 initialization
+- Window creation
+- Renderer creation
+- Main game loop
+- Event processing
+- Rendering pipeline
+- Resource cleanup
+- `Game` class responsible for application lifecycle
 
 #### Prototype 0.0.3 — Isometric Foundation
 
-Established the foundation required to represent and render the game
-world using a 2D isometric perspective.
+Established the foundation required to represent and render the game world using a 2D isometric perspective.
 
-* World coordinates independent from screen coordinates
-* World-to-screen coordinate conversion
-* Isometric tile projection
-* Basic `10 × 8` test world
-* Isometric tile rendering
-* Correct frame rendering order
+- World coordinates independent from screen coordinates
+- World-to-screen coordinate conversion
+- Isometric tile projection
+- Basic `10 × 8` test world
+- Isometric tile rendering
+- Correct frame rendering order
 
 #### Prototype 0.0.4 — Basic Room
 
-Transformed the isometric test grid into the first recognizable
-game room.
+Transformed the isometric test grid into the first recognizable game room.
 
-* `8 × 6` room dimensions
-* Floor and boundary distinction
-* Basic wall height
-* Isometric wall geometry
-* Defined exit coordinates
-* Visually highlighted exit
-* Room geometry built using SDL2 primitives
+- `8 × 6` room dimensions
+- Floor and boundary distinction
+- Basic wall height
+- Isometric wall geometry
+- Defined exit coordinates
+- Visually highlighted exit
+- Room geometry built using SDL2 primitives
 
 #### Prototype 0.0.5 — Player
 
 Introduced the first playable interaction with the room.
 
-* Player world position
-* Temporary player rendering
-* WASD movement
-* Frame-independent movement using delta time
-* Normalized diagonal movement
-* Basic room boundary constraints
-* Exit proximity detection
-* Basic victory condition
+- Player world position
+- Temporary player rendering
+- WASD movement
+- Frame-independent movement using delta time
+- Normalized diagonal movement
+- Basic room boundary constraints
+- Exit proximity detection
+- Basic victory condition
+
+#### Prototype 0.0.6 — Lantern & Visibility
+
+Introduced the first implementation of the game's defining visual mechanic.
+
+- Player-centered light source
+- Radial light mask
+- Smooth light-to-dark transition
+- Darkness overlay using an SDL2 streaming texture
+- Independent `LightingSystem` component
+- Integration with the game rendering pipeline
+- SDL resource management and error reporting
 
 ### Next Milestone
 
-**Prototype 0.0.6 — Lantern & Visibility**
+The next milestone will be defined after evaluating the current prototype and identifying the most valuable gameplay improvement.
 
-The next milestone will introduce the defining mechanic of Fairy Lights:
-
-* Player lantern
-* Limited visibility around the player
-* Dark room environment
-* Light radius
-* Basic light masking
-* Initial exploration under limited visibility
-
-The goal is to test the core gameplay concept:
-
-> **Is it fun to explore and escape a room when you can only see what your lantern illuminates?**
+The immediate priority is to validate the core experience before expanding the game's mechanics.
 
 ## Development Rules
 
@@ -147,36 +137,61 @@ The goal is to test the core gameplay concept:
 
 ## How to Build
 
-Coming soon.
+### Requirements
+
+- C++17 compatible compiler
+- CMake 3.16 or newer
+- SDL2 development libraries
+- Git
+
+On Ubuntu, install the required packages:
+
+```bash
+sudo apt update
+sudo apt install build-essential cmake libsdl2-dev git
+```
+
+### Clone the repository
+
+```bash
+git clone <repository-url>
+cd FairyLights
+```
+
+### Configure and build
+
+```bash
+cmake -S . -B build
+cmake --build build
+```
+
+### Run
+
+```bash
+./build/FairyLights
+```
 
 ## License
 
-TBD
+See the `LICENSE` file for licensing terms.
 
 ## Architecture
 
 Fairy Lights is built without a traditional game engine.
 
-SDL2 provides low-level functionality such as window management,
-input handling, rendering, and other platform abstractions.
+SDL2 provides low-level functionality such as window management, input handling, rendering, and platform abstractions.
 
 Game-specific systems are implemented by the project itself.
 
-The `Game` class currently coordinates the main application lifecycle,
-including SDL initialization, the game loop, event processing,
-rendering, and resource cleanup.
+The `Game` class coordinates the main application lifecycle, including SDL initialization, the game loop, event processing, rendering, and resource cleanup.
 
-The game world uses logical world coordinates that are converted to
-screen coordinates through an isometric projection before being
-rendered by SDL2.
+The game world uses logical world coordinates that are converted to screen coordinates through an isometric projection before being rendered by SDL2.
 
-The current room is represented using a minimal set of world
-coordinates and constants. Room geometry, player logic, and rendering
-remain inside the existing game structure until additional complexity
-justifies further separation.
+The `LightingSystem` is responsible for generating and rendering the radial darkness overlay. It is kept separate from the main game class to isolate lighting-related functionality and resource management.
 
-The architecture will intentionally evolve alongside the prototype
-instead of being fully designed in advance.
+The current room geometry and player logic remain inside the existing game structure until additional complexity justifies further separation.
+
+The architecture will intentionally evolve alongside the prototype instead of being fully designed in advance.
 
 ## Project Structure
 
@@ -187,14 +202,21 @@ FairyLights/
 │   ├── main.cpp
 │   └── game/
 │       ├── Game.cpp
-│       └── Game.h
+│       ├── Game.h
+│       └── systems/
+│           ├── LightingSystem.cpp
+│           └── LightingSystem.h
+├── .vscode/
+│   └── settings.json
+├── .clang-format
 ├── .gitignore
 ├── CMakeLists.txt
+├── LICENSE
 └── README.md
 ```
 
 ---
 
 <div align="center" style="font-size: 10px;">
-  <i> @mArtavia.Dev - Mauricio Artavia Monge </i>
+  <i>@mArtavia.Dev - Mauricio Artavia Monge</i>
 </div>

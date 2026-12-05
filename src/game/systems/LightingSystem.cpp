@@ -1,0 +1,102 @@
+#include "LightingSystem.h"
+
+#include <algorithm>
+#include <cmath>
+
+bool LightingSystem::initialize(SDL_Renderer* renderer, int width, int height) {
+  if (renderer == nullptr || width <= 0 || height <= 0) { return false; }
+
+  this->renderer = renderer;
+  this->width = width;
+  this->height = height;
+
+  pixelFormat = SDL_AllocFormat(SDL_PIXELFORMAT_RGBA8888);
+
+  if (pixelFormat == nullptr) {
+    shutdown();
+    return false;
+  }
+
+  overlayTexture =
+      SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA8888,
+                        SDL_TEXTUREACCESS_STREAMING, width, height);
+
+  if (overlayTexture == nullptr) {
+    shutdown();
+    return false;
+  }
+
+  if (SDL_SetTextureBlendMode(overlayTexture, SDL_BLENDMODE_BLEND) != 0) {
+    shutdown();
+    return false;
+  }
+
+  pixels.resize(static_cast<std::size_t>(width) * height);
+
+  return true;
+}
+
+void LightingSystem::shutdown() {
+  if (overlayTexture != nullptr) {
+    SDL_DestroyTexture(overlayTexture);
+    overlayTexture = nullptr;
+  }
+
+  if (pixelFormat != nullptr) {
+    SDL_FreeFormat(pixelFormat);
+    pixelFormat = nullptr;
+  }
+
+  pixels.clear();
+
+  renderer = nullptr;
+  width = 0;
+  height = 0;
+}
+
+void LightingSystem::update(float x, float y) {
+  lightX = x;
+  lightY = y;
+
+  generateOverlay();
+}
+
+void LightingSystem::generateOverlay() {
+  const float inverseRadius = 1.0f / LIGHT_RADIUS;
+
+  for (int y = 0; y < height; ++y) {
+    for (int x = 0; x < width; ++x) {
+      const float dx = static_cast<float>(x) - lightX;
+      const float dy = static_cast<float>(y) - lightY;
+
+      const float distance = std::sqrt(dx * dx + dy * dy);
+
+      const float intensity = std::clamp(distance * inverseRadius, 0.0f, 1.0f);
+
+      const float smoothIntensity =
+          intensity * intensity * (3.0f - 2.0f * intensity);
+
+      const Uint8 alpha =
+          static_cast<Uint8>(smoothIntensity * MAX_DARKNESS_ALPHA);
+
+      pixels[static_cast<std::size_t>(y) * width + x] =
+          SDL_MapRGBA(pixelFormat, 0, 0, 0, alpha);
+    }
+  }
+}
+
+void LightingSystem::render() {
+  if (overlayTexture == nullptr) { return; }
+
+  if (SDL_UpdateTexture(overlayTexture, nullptr, pixels.data(),
+                        width * static_cast<int>(sizeof(Uint32))) != 0) {
+    SDL_LogError(SDL_LOG_CATEGORY_RENDER,
+                 "Failed to update lighting texture: %s", SDL_GetError());
+    return;
+  }
+
+  if (SDL_RenderCopy(renderer, overlayTexture, nullptr, nullptr) != 0) {
+    SDL_LogError(SDL_LOG_CATEGORY_RENDER,
+                 "Failed to render lighting overlay: %s", SDL_GetError());
+  }
+}

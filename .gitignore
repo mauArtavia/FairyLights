@@ -9,7 +9,6 @@ cmake-build-*/
 *.out
 
 # IDE / Editor
-.vscode/
 .idea/
 
 # OS

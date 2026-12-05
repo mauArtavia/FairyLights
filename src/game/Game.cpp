@@ -4,23 +4,15 @@
 #include <iostream>
 
 Game::Game()
-    : running(false),
-      window(nullptr),
-      renderer(nullptr),
-      playerPosition{
-        PLAYER_START_X,
-        PLAYER_START_Y
-      },
-      deltaTime(0.0f) { }
+    : running(false), window(nullptr), renderer(nullptr),
+      playerPosition{PLAYER_START_X, PLAYER_START_Y}, deltaTime(0.0f) {}
 
 Game::~Game() {
-  if (renderer != nullptr) {
-    SDL_DestroyRenderer(renderer);
-  }
+  lightingSystem.shutdown();
 
-  if (window != nullptr) {
-    SDL_DestroyWindow(window);
-  }
+  if (renderer != nullptr) { SDL_DestroyRenderer(renderer); }
+
+  if (window != nullptr) { SDL_DestroyWindow(window); }
 
   SDL_Quit();
 }
@@ -31,9 +23,7 @@ bool Game::initialize() {
    * Fairy Lights.
    */
   if (SDL_Init(SDL_INIT_VIDEO) != 0) {
-    std::cerr << "Failed to initialize SDL: "
-              << SDL_GetError()
-              << std::endl;
+    std::cerr << "Failed to initialize SDL: " << SDL_GetError() << std::endl;
 
     return false;
   }
@@ -41,20 +31,12 @@ bool Game::initialize() {
   /*
    * Create the main application window.
    */
-  window = SDL_CreateWindow(
-    "Fairy Lights",
-    SDL_WINDOWPOS_CENTERED,
-    SDL_WINDOWPOS_CENTERED,
-    800,
-    600,
-    SDL_WINDOW_SHOWN
-  );
+  window = SDL_CreateWindow("Fairy Lights", SDL_WINDOWPOS_CENTERED,
+                            SDL_WINDOWPOS_CENTERED, 800, 600, SDL_WINDOW_SHOWN);
 
   if (window == nullptr) {
-    std::cerr << "Failed to create SDL window: "
-              << SDL_GetError()
-              << std::endl;
-    
+    std::cerr << "Failed to create SDL window: " << SDL_GetError() << std::endl;
+
     SDL_Quit();
 
     return false;
@@ -63,22 +45,31 @@ bool Game::initialize() {
   /*
    * Create the renderer used by the game.
    */
-  renderer = SDL_CreateRenderer(
-    window,
-    -1,
-    SDL_RENDERER_ACCELERATED
-  );
+  renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED);
 
   if (renderer == nullptr) {
-    std::cerr << "Failed to create SDL renderer: "
-              << SDL_GetError()
+    std::cerr << "Failed to create SDL renderer: " << SDL_GetError()
               << std::endl;
 
     SDL_DestroyWindow(window);
     window = nullptr;
 
     SDL_Quit();
-    
+
+    return false;
+  }
+
+  if (!lightingSystem.initialize(renderer, 800, 600)) {
+    std::cerr << "Failed to initialize lighting system." << std::endl;
+
+    SDL_DestroyRenderer(renderer);
+    renderer = nullptr;
+
+    SDL_DestroyWindow(window);
+    window = nullptr;
+
+    SDL_Quit();
+
     return false;
   }
 
@@ -88,21 +79,16 @@ bool Game::initialize() {
 }
 
 int Game::run() {
-  if (!initialize()) {
-    return 1;
-  }
+  if (!initialize()) { return 1; }
 
   Uint64 previousTime = SDL_GetPerformanceCounter();
 
   while (running) {
     const Uint64 currentTime = SDL_GetPerformanceCounter();
-    
-    deltaTime = static_cast<float>(
-        currentTime - previousTime
-      ) / static_cast<float>(
-        SDL_GetPerformanceFrequency()
-      );
-    
+
+    deltaTime = static_cast<float>(currentTime - previousTime) /
+                static_cast<float>(SDL_GetPerformanceFrequency());
+
     previousTime = currentTime;
 
     processEvents();
@@ -117,9 +103,7 @@ void Game::processEvents() {
   SDL_Event event;
 
   while (SDL_PollEvent(&event)) {
-    if (event.type == SDL_QUIT) {
-      running = false;
-    }
+    if (event.type == SDL_QUIT) { running = false; }
   }
 }
 
@@ -133,28 +117,19 @@ void Game::updatePlayer() {
 
   constexpr float PLAYER_SPEED = 2.5f;
 
-  Vector2 movement{ 0.0f, 0.0f };
+  Vector2 movement{0.0f, 0.0f};
 
-  if (keyboardState[SDL_SCANCODE_W]) {
-    movement.y -= 1.0f;
-  }
-  if (keyboardState[SDL_SCANCODE_S]) {
-    movement.y += 1.0f;
-  }
-  if (keyboardState[SDL_SCANCODE_A]) {
-    movement.x -= 1.0f;
-  }
-  if (keyboardState[SDL_SCANCODE_D]) {
-    movement.x += 1.0f;
-  }
+  if (keyboardState[SDL_SCANCODE_W]) { movement.y -= 1.0f; }
+  if (keyboardState[SDL_SCANCODE_S]) { movement.y += 1.0f; }
+  if (keyboardState[SDL_SCANCODE_A]) { movement.x -= 1.0f; }
+  if (keyboardState[SDL_SCANCODE_D]) { movement.x += 1.0f; }
 
   /*
    * Normalize the movement vector so diagonal movement
    * does not become faster than horizontal or vertical movement.
    */
-  const float magnitude = std::sqrt(
-    movement.x * movement.x + movement.y * movement.y
-  );
+  const float magnitude =
+      std::sqrt(movement.x * movement.x + movement.y * movement.y);
 
   if (magnitude > 0.0f) {
     movement.x /= magnitude;
@@ -167,21 +142,13 @@ void Game::updatePlayer() {
   /*
    * Keep the player inside the playable area of the room.
    */
-  if (playerPosition.x < PLAYER_MIN_X) {
-    playerPosition.x = PLAYER_MIN_X;
-  }
+  if (playerPosition.x < PLAYER_MIN_X) { playerPosition.x = PLAYER_MIN_X; }
 
-  if (playerPosition.x > PLAYER_MAX_X) {
-    playerPosition.x = PLAYER_MAX_X;
-  }
+  if (playerPosition.x > PLAYER_MAX_X) { playerPosition.x = PLAYER_MAX_X; }
 
-  if (playerPosition.y < PLAYER_MIN_Y) {
-    playerPosition.y = PLAYER_MIN_Y;
-  }
+  if (playerPosition.y < PLAYER_MIN_Y) { playerPosition.y = PLAYER_MIN_Y; }
 
-  if (playerPosition.y > PLAYER_MAX_Y) {
-    playerPosition.y = PLAYER_MAX_Y;
-  }
+  if (playerPosition.y > PLAYER_MAX_Y) { playerPosition.y = PLAYER_MAX_Y; }
 }
 
 void Game::checkExit() {
@@ -190,13 +157,11 @@ void Game::checkExit() {
   const float exitX = static_cast<float>(EXIT_X - 1);
   const float exitY = static_cast<float>(EXIT_Y);
 
-  const float dx = playerPosition.x - static_cast<float>(EXIT_X);
-  const float dy = playerPosition.y - static_cast<float>(EXIT_Y);
+  const float dx = playerPosition.x - exitX;
+  const float dy = playerPosition.y - exitY;
 
-  const float distanceSquared =
-    dx * dx +
-    dy * dy;
-  
+  const float distanceSquared = dx * dx + dy * dy;
+
   if (distanceSquared <= EXIT_RADIUS * EXIT_RADIUS) {
     std::cout << "You escaped the room!" << std::endl;
 
@@ -216,14 +181,24 @@ void Game::render() {
    * Draw the current test world.
    */
   for (int y = 0; y < ROOM_HEIGHT; ++y) {
-    for (int x = 0; x < ROOM_WIDTH; ++x) {
-      drawIsometricTile(x,y);
-    }
+    for (int x = 0; x < ROOM_WIDTH; ++x) { drawIsometricTile(x, y); }
   }
 
   /*
-   * Draw the player after the room so that the player
-   * appears above the floor geometry.
+   * Update the light source using the player's screen position.
+   */
+  const Vector2 lightPosition =
+      worldToScreen(playerPosition.x, playerPosition.y);
+
+  lightingSystem.update(lightPosition.x, lightPosition.y - 12.0f);
+
+  /*
+   * Apply the darkness overlay over the rendered world.
+   */
+  lightingSystem.render();
+
+  /*
+   * Draw the player above the lighting overlay.
    */
   drawPlayer();
 
@@ -236,10 +211,10 @@ void Game::render() {
 Vector2 Game::worldToScreen(float x, float y) const {
   /*
    * Isometric projection:
-   * 
+   *
    *    screenX = originX + (x - y) * tileWidth / 2
    *    screenY = originY + (x + y) * tileHeight / 2
-   * 
+   *
    * The origin is positioned near the upper-middle part of the
    * screen so that the test world remains visible.
    */
@@ -256,19 +231,12 @@ Vector2 Game::worldToScreen(float x, float y) const {
 
 void Game::drawIsometricTile(int x, int y) {
   const bool isBoundary =
-    x == 0 ||
-    x == ROOM_WIDTH - 1 ||
-    y == 0 ||
-    y == ROOM_HEIGHT - 1;
-  
-  const bool isExit = 
-    x == EXIT_X &&
-    y == EXIT_Y;
-  
-  const Vector2 center = worldToScreen(
-    static_cast<float>(x),
-    static_cast<float>(y)
-  );
+      x == 0 || x == ROOM_WIDTH - 1 || y == 0 || y == ROOM_HEIGHT - 1;
+
+  const bool isExit = x == EXIT_X && y == EXIT_Y;
+
+  const Vector2 center =
+      worldToScreen(static_cast<float>(x), static_cast<float>(y));
 
   /*
    * An isometric tile is represented as a diamond.
@@ -284,27 +252,19 @@ void Game::drawIsometricTile(int x, int y) {
    *             bottom
    */
   const SDL_Point points[] = {
-    {
-      static_cast<int>(center.x),
-      static_cast<int>(center.y - TILE_HEIGHT / 2),
-    },
-    {
-      static_cast<int>(center.x + TILE_WIDTH / 2),
-      static_cast<int>(center.y),
-    },
-    {
-      static_cast<int>(center.x),
-      static_cast<int>(center.y + TILE_HEIGHT / 2)
-    },
-    {
-      static_cast<int>(center.x - TILE_WIDTH / 2),
-      static_cast<int>(center.y)
-    },
-    {
-      static_cast<int>(center.x),
-      static_cast<int>(center.y - TILE_HEIGHT / 2)
-    }
-  };
+      {
+          static_cast<int>(center.x),
+          static_cast<int>(center.y - TILE_HEIGHT / 2),
+      },
+      {
+          static_cast<int>(center.x + TILE_WIDTH / 2),
+          static_cast<int>(center.y),
+      },
+      {static_cast<int>(center.x),
+       static_cast<int>(center.y + TILE_HEIGHT / 2)},
+      {static_cast<int>(center.x - TILE_WIDTH / 2), static_cast<int>(center.y)},
+      {static_cast<int>(center.x),
+       static_cast<int>(center.y - TILE_HEIGHT / 2)}};
 
   if (isExit) {
     /*
@@ -331,28 +291,11 @@ void Game::drawIsometricTile(int x, int y) {
      * Create the lower vertices of the wall by extending
      * the left and right sides vertically.
      */
-    const SDL_Point wallPoints[] = {
-      {
-        points[1].x,
-        points[1].y + WALL_HEIGHT
-      },
-      {
-        points[2].x,
-        points[2].y + WALL_HEIGHT
-      },
-      {
-        points[3].x,
-        points[3].y + WALL_HEIGHT
-      },
-      {
-        points[0].x,
-        points[0].y + WALL_HEIGHT
-      },
-      {
-        points[1].x,
-        points[1].y + WALL_HEIGHT
-      }
-    };
+    const SDL_Point wallPoints[] = {{points[1].x, points[1].y + WALL_HEIGHT},
+                                    {points[2].x, points[2].y + WALL_HEIGHT},
+                                    {points[3].x, points[3].y + WALL_HEIGHT},
+                                    {points[0].x, points[0].y + WALL_HEIGHT},
+                                    {points[1].x, points[1].y + WALL_HEIGHT}};
 
     SDL_RenderDrawLines(renderer, wallPoints, 5);
 
@@ -360,45 +303,23 @@ void Game::drawIsometricTile(int x, int y) {
      * Connect the upper and lower vertices to create
      * the visible vertical faces.
      */
-    SDL_RenderDrawLine(
-      renderer,
-      points[1].x,
-      points[1].y,
-      wallPoints[0].x,
-      wallPoints[0].y
-    );
+    SDL_RenderDrawLine(renderer, points[1].x, points[1].y, wallPoints[0].x,
+                       wallPoints[0].y);
 
-    SDL_RenderDrawLine(
-      renderer,
-      points[2].x,
-      points[2].y,
-      wallPoints[1].x,
-      wallPoints[1].y
-    );
+    SDL_RenderDrawLine(renderer, points[2].x, points[2].y, wallPoints[1].x,
+                       wallPoints[1].y);
 
-    SDL_RenderDrawLine(
-      renderer,
-      points[3].x,
-      points[3].y,
-      wallPoints[2].x,
-      wallPoints[2].y
-    );
+    SDL_RenderDrawLine(renderer, points[3].x, points[3].y, wallPoints[2].x,
+                       wallPoints[2].y);
 
-    SDL_RenderDrawLine(
-      renderer,
-      points[0].x,
-      points[0].y,
-      wallPoints[3].x,
-      wallPoints[3].y
-    );
+    SDL_RenderDrawLine(renderer, points[0].x, points[0].y, wallPoints[3].x,
+                       wallPoints[3].y);
   }
 }
 
 void Game::drawPlayer() {
-  const Vector2 screenPosition = worldToScreen(
-    playerPosition.x,
-    playerPosition.y
-  );
+  const Vector2 screenPosition =
+      worldToScreen(playerPosition.x, playerPosition.y);
 
   /*
    * The player is currently represented by a simple
@@ -407,13 +328,10 @@ void Game::drawPlayer() {
   const int playerWidth = 16;
   const int playerHeight = 24;
 
-  SDL_Rect playerRect {
-    static_cast<int>(screenPosition.x - playerWidth / 2),
-    static_cast<int>(screenPosition.y - playerHeight),
+  SDL_Rect playerRect{static_cast<int>(screenPosition.x - playerWidth / 2),
+                      static_cast<int>(screenPosition.y - playerHeight),
 
-    playerWidth,
-    playerHeight
-  };
+                      playerWidth, playerHeight};
 
   SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
   SDL_RenderFillRect(renderer, &playerRect);

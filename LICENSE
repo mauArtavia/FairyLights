@@ -1,42 +1,21 @@
-# 🏮 Fairy Lights
+MIT License
 
-A small puzzle game about light, darkness, and resource management.
+Copyright (c) 2026 Mauricio Artavia Monge
 
-> The light is your friend.
-> The light is your weapon.
-> The light is running out.
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
 
-## About
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
 
-Fairy Lights is an experimental game project developed from scratch using C++
-and SDL2, without a traditional game engine.
-
-The main goal is to explore whether a simple gameplay concept based on limited
-visibility and light management can be fun.
-
-## Tech Stack
-
-- C++
-- SDL2
-- CMake
-- Git
-
-## Current Status
-
-🚧 Prototype 0.1 — In development
-
-## Development Rules
-
-1. Make the game fun as soon as possible.
-2. Start with the idea we can finish.
-3. If it isn't necessary, it doesn't belong.
-4. Don't build a game engine.
-5. Even small projects deserve proper engineering practices.
-
-## How to Build
-
-Coming soon.
-
-## License
-
-TBD
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
