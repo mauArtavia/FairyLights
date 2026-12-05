@@ -2,8 +2,8 @@
 
 A small 2D isometric puzzle game about light, darkness, and resource management.
 
-> The light is your friend.
-> The light is your weapon.
+> The light is your friend.  
+> The light is your weapon.  
 > The light is running out.
 
 ## About
@@ -20,6 +20,7 @@ The main goal is to explore whether a simple gameplay concept based on limited v
 - SDL2
 - CMake
 - Git
+- GitHub Actions
 
 ## Current Status
 
@@ -123,9 +124,20 @@ Introduced the first implementation of the game's defining visual mechanic.
 
 ### Next Milestone
 
-The next milestone will be defined after evaluating the current prototype and identifying the most valuable gameplay improvement.
+#### Prototype 0.0.7 — Interaction & Environment
 
-The immediate priority is to validate the core experience before expanding the game's mechanics.
+The next milestone focuses on introducing basic interactions between the player and the environment.
+
+Planned improvements include:
+
+- Define interaction mechanics and activation rules
+- Implement a basic interaction system
+- Introduce interactive environment objects
+- Implement an exit mechanism that can be revealed or unlocked
+- Integrate interactions with existing lighting and visibility systems
+- Validate the interaction and environment systems
+
+The objective is to introduce the first meaningful environmental puzzle while keeping the implementation simple and consistent with the existing architecture.
 
 ## Development Rules
 
@@ -154,7 +166,7 @@ sudo apt install build-essential cmake libsdl2-dev git
 ### Clone the repository
 
 ```bash
-git clone <repository-url>
+git clone git@github.com:mauArtavia/FairyLights.git
 cd FairyLights
 ```
 
@@ -170,6 +182,19 @@ cmake --build build
 ```bash
 ./build/FairyLights
 ```
+
+## Continuous Integration
+
+Fairy Lights uses GitHub Actions to automatically validate the project build.
+
+The CI workflow runs on:
+
+- Pushes to the `main` branch
+- Pull requests targeting the `main` branch
+
+The workflow uses Ubuntu 24.04, installs the required development dependencies, configures the project using CMake, and builds the executable.
+
+This helps ensure that changes can be compiled in a clean environment.
 
 ## License
 
@@ -197,6 +222,9 @@ The architecture will intentionally evolve alongside the prototype instead of be
 
 ```text
 FairyLights/
+├── .github/
+│   └── workflows/
+│       └── ci.yml
 ├── assets/
 ├── src/
 │   ├── main.cpp
