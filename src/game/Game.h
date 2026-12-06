@@ -1,22 +1,11 @@
 #ifndef FAIRY_LIGHTS_GAME_H
 #define FAIRY_LIGHTS_GAME_H
 
+#include "Vector2.h"
+#include "systems/InteractionSystem.h"
 #include "systems/LightingSystem.h"
 
 #include <SDL2/SDL.h>
-
-/**
- * @struct Vector2
- * @brief Represents a two-dimensional position.
- *
- * This structure is currently used for both world and screen
- * coordinates. Keeping the representation simple allows the
- * prototype to evolve without introducing unnecesary abstractions.
- */
-struct Vector2 {
-    float x;
-    float y;
-};
 
 /**
  * @class Game
@@ -140,6 +129,11 @@ class Game {
      * @brief Manages dynamic lighting and environmental darkness.
      */
     LightingSystem lightingSystem;
+
+    /**
+     * @brief Manages interactive objects and resolves player interactions.
+     */
+    InteractionSystem interactionSystem;
 
     /**
      * @brief Width of an isometric tile in the screen pixels.

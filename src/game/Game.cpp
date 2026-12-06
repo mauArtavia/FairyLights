@@ -104,6 +104,15 @@ void Game::processEvents() {
 
   while (SDL_PollEvent(&event)) {
     if (event.type == SDL_QUIT) { running = false; }
+
+    /*
+     * Interaction is a single-press action: held keys generate repeated
+     * SDL_KEYDOWN events with a non-zero repeat flag, which are ignored.
+     */
+    if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
+        event.key.keysym.scancode == SDL_SCANCODE_E) {
+      interactionSystem.tryInteract(playerPosition);
+    }
   }
 }
 
