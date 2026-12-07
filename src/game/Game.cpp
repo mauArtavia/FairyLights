@@ -1,5 +1,6 @@
 #include "Game.h"
 
+#include <algorithm>
 #include <cmath>
 #include <iostream>
 #include <memory>
@@ -9,12 +10,17 @@ Game::Game()
     : running(false), window(nullptr), renderer(nullptr),
       playerPosition{PLAYER_START_X, PLAYER_START_Y}, deltaTime(0.0f) {
   /*
-   * The interaction system takes ownership of the switch. Game keeps a
-   * non-owning pointer only to read its state while rendering.
+   * The interaction system takes ownership of the room objects. Game
+   * keeps non-owning pointers to read and coordinate their states.
    */
   auto switchObject = std::make_unique<Switch>(Vector2{SWITCH_X, SWITCH_Y});
   roomSwitch = switchObject.get();
   interactionSystem.addObject(std::move(switchObject));
+
+  auto exitObject =
+      std::make_unique<Exit>(Vector2{EXIT_OBJECT_X, EXIT_OBJECT_Y});
+  roomExit = exitObject.get();
+  interactionSystem.addObject(std::move(exitObject));
 }
 
 Game::~Game() {
@@ -128,6 +134,7 @@ void Game::processEvents() {
 
 void Game::update() {
   updatePlayer();
+  updateMechanisms();
   checkExit();
 }
 
@@ -170,18 +177,26 @@ void Game::updatePlayer() {
   if (playerPosition.y > PLAYER_MAX_Y) { playerPosition.y = PLAYER_MAX_Y; }
 }
 
+void Game::updateMechanisms() {
+  if (roomSwitch == nullptr || roomExit == nullptr) { return; }
+
+  roomExit->setUnlocked(roomSwitch->getState() == SwitchState::Active);
+}
+
 void Game::checkExit() {
-  constexpr float EXIT_RADIUS = 1.0f;
+  if (roomExit == nullptr) { return; }
 
-  const float exitX = static_cast<float>(EXIT_X - 1);
-  const float exitY = static_cast<float>(EXIT_Y);
+  if (lockedFeedbackTimer > 0.0f) {
+    lockedFeedbackTimer = std::max(0.0f, lockedFeedbackTimer - deltaTime);
+  }
 
-  const float dx = playerPosition.x - exitX;
-  const float dy = playerPosition.y - exitY;
+  if (roomExit->consumeLockedAttempt()) {
+    std::cout << "The exit is locked." << std::endl;
 
-  const float distanceSquared = dx * dx + dy * dy;
+    lockedFeedbackTimer = LOCKED_FEEDBACK_DURATION;
+  }
 
-  if (distanceSquared <= EXIT_RADIUS * EXIT_RADIUS) {
+  if (roomExit->hasEscaped()) {
     std::cout << "You escaped the room!" << std::endl;
 
     running = false;
@@ -208,6 +223,7 @@ void Game::render() {
    * before the darkness overlay is applied.
    */
   drawSwitch();
+  drawExit();
 
   /*
    * Update the light source using the player's screen position.
@@ -293,10 +309,13 @@ void Game::drawIsometricTile(int x, int y) {
 
   if (isExit) {
     /*
-     * The exit is currently represented as a hightlighted
-     * boundary tile. It's gameplay behavior will be added later.
+     * The exit wall tile uses the same color as the exit threshold,
+     * so the door shows whether it is locked or unlocked.
      */
-    SDL_SetRenderDrawColor(renderer, 255, 255, 0, 255);
+    const SDL_Color exitColor = getExitColor();
+
+    SDL_SetRenderDrawColor(renderer, exitColor.r, exitColor.g, exitColor.b,
+                           exitColor.a);
   } else if (isBoundary) {
     /*
      * Boundary tiles represent the walls of the room.
@@ -408,4 +427,53 @@ void Game::drawSwitch() {
    */
   SDL_SetRenderDrawColor(renderer, 160, 160, 180, 255);
   SDL_RenderDrawRect(renderer, &leverRect);
+}
+
+SDL_Color Game::getExitColor() const {
+  if (roomExit == nullptr || roomExit->getState() == ExitState::Locked) {
+    /*
+     * A locked exit flashes white briefly after a failed attempt.
+     */
+    if (lockedFeedbackTimer > 0.0f) { return SDL_Color{255, 255, 255, 255}; }
+
+    return SDL_Color{200, 50, 50, 255};
+  }
+
+  return SDL_Color{80, 230, 120, 255};
+}
+
+void Game::drawExit() {
+  if (roomExit == nullptr) { return; }
+
+  const Vector2 position = roomExit->getPosition();
+  const Vector2 screenPosition = worldToScreen(position.x, position.y);
+
+  const int centerX = static_cast<int>(screenPosition.x);
+  const int centerY = static_cast<int>(screenPosition.y);
+
+  /*
+   * The exit threshold is a diamond on the floor in front of the exit
+   * wall tile. While locked, it is crossed by two bars.
+   */
+  constexpr int HALF_WIDTH = 20;
+  constexpr int HALF_HEIGHT = 10;
+
+  const SDL_Color color = getExitColor();
+
+  SDL_SetRenderDrawColor(renderer, color.r, color.g, color.b, color.a);
+
+  const SDL_Point points[] = {{centerX, centerY - HALF_HEIGHT},
+                              {centerX + HALF_WIDTH, centerY},
+                              {centerX, centerY + HALF_HEIGHT},
+                              {centerX - HALF_WIDTH, centerY},
+                              {centerX, centerY - HALF_HEIGHT}};
+
+  SDL_RenderDrawLines(renderer, points, 5);
+
+  if (roomExit->getState() == ExitState::Locked) {
+    SDL_RenderDrawLine(renderer, points[0].x, points[0].y, points[2].x,
+                       points[2].y);
+    SDL_RenderDrawLine(renderer, points[1].x, points[1].y, points[3].x,
+                       points[3].y);
+  }
 }

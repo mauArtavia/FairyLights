@@ -2,6 +2,7 @@
 #define FAIRY_LIGHTS_GAME_H
 
 #include "Vector2.h"
+#include "objects/Exit.h"
 #include "objects/Switch.h"
 #include "systems/InteractionSystem.h"
 #include "systems/LightingSystem.h"
@@ -107,12 +108,34 @@ class Game {
     void drawSwitch();
 
     /**
+     * @brief Draws the exit threshold, reflecting its lock state.
+     */
+    void drawExit();
+
+    /**
+     * @brief Returns the color used to draw the exit in its current state.
+     */
+    SDL_Color getExitColor() const;
+
+    /**
      * @brief Updates the player's position based on keyboard input.
      */
     void updatePlayer();
 
     /**
-     * @brief Checks whether the player has reached the room exit.
+     * @brief Applies the room mechanism rules to the room objects.
+     *
+     * Currently the exit is unlocked while the switch is active and
+     * locked while it is inactive. Switch and Exit do not know about
+     * each other; this coordination lives only here.
+     */
+    void updateMechanisms();
+
+    /**
+     * @brief Handles the outcome of interactions with the room exit.
+     *
+     * Gives feedback after a locked attempt and ends the game once the
+     * player has escaped. Proximity alone never ends the game.
      */
     void checkExit();
 
@@ -145,11 +168,25 @@ class Game {
      * @brief Non-owning pointer to the room switch.
      *
      * The switch is owned by interactionSystem. Game keeps this pointer
-     * only to read the switch state when drawing it. It must not be
+     * only to read the switch state for drawing and for coordinating
+     * the room mechanisms. It must not be
      * deleted through this pointer, nor used after interactionSystem
      * destroys the object.
      */
     Switch* roomSwitch = nullptr;
+
+    /**
+     * @brief Non-owning pointer to the room exit.
+     *
+     * Same ownership rules as roomSwitch: the exit is owned by
+     * interactionSystem and Game only reads and coordinates its state.
+     */
+    Exit* roomExit = nullptr;
+
+    /**
+     * @brief Remaining time of the locked-exit feedback, in seconds.
+     */
+    float lockedFeedbackTimer = 0.0f;
 
     /**
      * @brief Width of an isometric tile in the screen pixels.
@@ -195,6 +232,24 @@ class Game {
      * @brief Y coordinate of the room exit.
      */
     static constexpr int EXIT_Y = ROOM_HEIGHT / 2;
+
+    /**
+     * @brief World position of the exit interaction point.
+     *
+     * The exit tile is part of the wall, which the player cannot reach,
+     * so the exit object sits on the floor tile right in front of it.
+     */
+    static constexpr float EXIT_OBJECT_X = EXIT_X - 1.0f;
+
+    /**
+     * @brief World Y coordinate of the exit interaction point.
+     */
+    static constexpr float EXIT_OBJECT_Y = static_cast<float>(EXIT_Y);
+
+    /**
+     * @brief Duration of the locked-exit visual feedback, in seconds.
+     */
+    static constexpr float LOCKED_FEEDBACK_DURATION = 0.4f;
 
     /**
      * @brief X coordinate of the room switch.
