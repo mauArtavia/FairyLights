@@ -1,0 +1,392 @@
+# Lantern Energy System
+
+**Project:** Fairy Lights  
+**Prototype:** 0.0.8 — Light & Resource Management  
+**Status:** Design approved — Initial balance values pending playtesting
+
+---
+
+## 1. Overview
+
+The lantern is the player's primary source of functional illumination. It operates using a limited energy supply that continuously decreases while the level is actively running.
+
+The player must manage this resource to explore the environment, interact with objects, solve puzzles, and reach the exit.
+
+Energy management is intended to introduce strategic decisions and exploration tension without turning every level into a strict countdown.
+
+The system must support different level durations and difficulties through level-specific initial energy and recharge crystal placement.
+
+## 2. Energy Model
+
+The lantern maintains two primary values:
+
+- `currentEnergy`: The amount of energy currently available.
+- `maxEnergy`: The maximum energy capacity.
+
+For the initial implementation, the maximum capacity is 100 units.
+
+### 2.1 Energy Constraints
+
+The following invariant must always hold:
+
+$[
+0 \leq currentEnergy \leq maxEnergy
+]$
+
+Energy must never become negative or exceed the maximum capacity.
+
+### 2.2 Initial Energy
+
+Initial energy is configurable per level.
+
+A level may start with any energy percentage between 0% and 100%, inclusive.
+
+Examples:
+
+| Initial Energy | Possible Level Design Intent                        |
+| -------------: | --------------------------------------------------- |
+|           100% | Standard exploration                                |
+|            75% | Moderate resource limitation                        |
+|            50% | Resource-conscious exploration                      |
+|            25% | Limited initial resources                           |
+|             5% | Beginning in near-total darkness                    |
+|             0% | Finding a recharge source is an immediate objective |
+
+The system must not assume that every level starts with a fully charged lantern.
+
+Initial energy must be restored when restarting a level.
+
+## 3. Energy Consumption
+
+Energy is consumed continuously while the level is actively running.
+
+Consumption is independent of player movement. Standing still does not stop energy consumption.
+
+### 3.1 Consumption Formula
+
+Energy consumption must be frame-rate independent and calculated using delta time.
+
+$[
+E_{new}=\max(0,E_{current}-r\cdot\Delta t)
+]$
+
+Where:
+
+- $E_{current}$: Current energy.
+- $r$: Energy consumption rate per second.
+- $\Delta t$: Elapsed frame time.
+- $E_{new}$: Updated energy.
+
+### 3.2 Game States
+
+Energy consumption is determined by the game's active state.
+
+| Game State                 | Energy Consumption |
+| -------------------------- | ------------------ |
+| Active gameplay            | Enabled            |
+| Pause menu                 | Disabled           |
+| Inventory (future feature) | Disabled           |
+| Main menu                  | Disabled           |
+| Loading screen             | Disabled           |
+
+Opening the future inventory must behave like pausing the game: gameplay updates and energy consumption stop until the inventory is closed.
+
+This is a future design requirement and is not part of Prototype 0.0.8 implementation.
+
+### 3.3 Depletion
+
+When energy reaches zero:
+
+- Consumption stops having any further effect.
+- Energy remains clamped at zero.
+- Functional lantern illumination disappears completely.
+- The player can continue moving and exploring.
+- The player can still interact with objects that do not require illumination.
+- Objects requiring light cannot be interacted with unless their illumination requirements are satisfied.
+
+Energy depletion must never permanently prevent the player from recovering.
+
+## 4. Energy and Lighting Relationship
+
+The lantern's illumination intensity depends on its remaining energy.
+
+The illumination radius remains constant regardless of energy level.
+
+Only illumination intensity changes.
+
+### 4.1 Conservative Intensity Curve
+
+The selected behavior is a conservative lighting curve.
+
+The lantern maintains relatively strong illumination during most of its charge and becomes noticeably weaker as energy approaches depletion.
+
+The following reference points define the initial curve:
+
+| Remaining Energy | Functional Light Intensity |
+| ---------------: | -------------------------: |
+|             100% |                       100% |
+|              75% |                        97% |
+|              50% |                        90% |
+|              25% |                        65% |
+|              10% |                        35% |
+|               5% |                        20% |
+|               0% |                         0% |
+
+These values are initial balance parameters and may change after playtesting.
+
+Intermediate values should be interpolated smoothly between reference points.
+
+### 4.2 Lighting Consistency
+
+Rendered lighting and analytical lighting queries must use the same effective intensity calculation.
+
+This preserves consistency between:
+
+- The visible lighting and darkness overlay.
+- Object visibility calculations.
+- Interaction eligibility checks.
+
+An object must not appear sufficiently illuminated visually while the analytical lighting system considers it to be in darkness, or vice versa.
+
+### 4.3 Residual Player Glow
+
+When the lantern is depleted, a small residual glowing sphere remains visible directly beneath the player.
+
+This glow is purely visual.
+
+It must not:
+
+- Contribute to functional illumination.
+- Reveal switches or other interactive objects.
+- Satisfy object visibility requirements.
+- Satisfy interaction light requirements.
+
+The residual glow is independent of the functional lighting calculations.
+
+## 5. Low Energy and Depleted States
+
+The lantern has three conceptual energy states.
+
+| State      | Condition                              | Behavior                         |
+| ---------- | -------------------------------------- | -------------------------------- |
+| Normal     | Energy above 20%                       | Normal HUD appearance            |
+| Low Energy | Energy at or below 20%, but above zero | Low-energy warning               |
+| Depleted   | Energy equals zero                     | Functional illumination disabled |
+
+The low-energy threshold is configurable.
+
+The initial threshold is 20% of maximum capacity.
+
+The HUD must update continuously as energy changes.
+
+## 6. Recharge Crystals
+
+Recharge crystals are the primary energy recovery mechanism.
+
+They are single-use interactive objects placed throughout levels.
+
+The player must approach a crystal within interaction range and press `E` to collect it.
+
+Crystals do not recharge the lantern automatically.
+
+### 6.1 Crystal Types
+
+Each crystal color represents a different recovery percentage.
+
+| Crystal Color | Energy Recovery |
+| ------------- | --------------: |
+| Green         |             10% |
+| Blue          |             25% |
+| Yellow        |             50% |
+| Red           |             75% |
+| Purple        |            100% |
+
+### 6.2 Recovery Formula
+
+Recovery is calculated as a percentage of the missing energy, not as a percentage of maximum capacity.
+
+$[
+E_{new}=E_{current}+p(E_{max}-E_{current})
+]$
+
+Where:
+
+- $E_{current}$: Current energy.
+- $E_{max}$: Maximum energy capacity.
+- $p$: Crystal recovery percentage.
+- $E_{new}$: Energy after recovery.
+
+The result must never exceed maximum capacity.
+
+### 6.3 Recovery Examples
+
+Assuming a maximum capacity of 100 units:
+
+| Current Energy | Green (+10%) | Blue (+25%) | Purple (+100%) |
+| -------------: | -----------: | ----------: | -------------: |
+|             80 |           82 |          85 |            100 |
+|             50 |           55 |        62.5 |            100 |
+|             20 |           28 |          40 |            100 |
+|              0 |           10 |          25 |            100 |
+
+### 6.4 Crystal Consumption Rules
+
+A crystal can be collected whenever:
+
+$currentEnergy < maxEnergy$
+
+This condition is strict.
+
+Even a small amount of missing energy permits collection. For example, a lantern at 99.9% can still be recharged.
+
+When energy is already at maximum capacity:
+
+- The crystal cannot be collected.
+- The crystal must not be consumed.
+- Its availability must remain unchanged.
+
+Each crystal can only be used once.
+
+After successful collection, the crystal must disappear or display a depleted visual state.
+
+Crystals can be collected even when lantern energy is zero.
+
+## 7. Recharge Crystal Visual Behavior
+
+Crystals must remain visually recognizable independently of the lantern's functional illumination.
+
+### 7.1 Self-Emission
+
+Each crystal has a minimum visual emission and a visual halo.
+
+This allows crystals to remain recognizable in darkness, including when the lantern is completely depleted.
+
+### 7.2 Dynamic Brightness
+
+Crystal brightness increases according to the actual functional illumination received at the crystal's world position.
+
+Brightness decreases as received illumination decreases.
+
+This behavior must account for the lantern's distance and light falloff.
+
+Crystal brightness must not be determined solely by the lantern's remaining energy percentage.
+
+### 7.3 Functional Lighting Separation
+
+Crystal emission and halos are purely visual.
+
+They must not:
+
+- Illuminate the ground.
+- Illuminate surrounding tiles or objects.
+- Contribute to functional lighting calculations.
+- Reveal switches or other interactive objects.
+
+Environmental illumination from crystals may be considered in a future prototype, but it is explicitly outside the scope of Prototype 0.0.8.
+
+### 7.4 Camera Visibility
+
+Crystals must only be rendered when they are within the camera's visible area.
+
+Their visibility must be determined using the actual camera bounds rather than assumptions based on the current room dimensions or sprite sizes.
+
+This supports future levels with larger environments and larger visual assets.
+
+## 8. Level Configuration
+
+Each level must be able to define its own resource distribution.
+
+At minimum, level configuration must support:
+
+- Initial lantern energy.
+- Recharge crystal placement.
+- Recharge crystal color.
+
+The following values remain global initially:
+
+- Maximum lantern capacity.
+- Energy consumption rate.
+- Low-energy threshold.
+- Functional lighting intensity curve.
+
+This approach keeps the lantern's behavior consistent while allowing individual levels to establish different resource challenges.
+
+Levels may vary in length, complexity, initial energy, and available recharge sources.
+
+The system must not assume a universal level duration or automatically change the global consumption rate based on level length.
+
+## 9. Initial Balance Parameters
+
+The following values are approved as the initial configuration for Prototype 0.0.8.
+
+They are starting points for implementation and playtesting, not final balance commitments.
+
+| Parameter               |        Initial Value | Status                    |
+| ----------------------- | -------------------: | ------------------------- |
+| Maximum Energy          |            100 units | Design baseline           |
+| Initial Energy          | 100 units by default | Configurable per level    |
+| Energy Consumption Rate |    0.20 units/second | Provisional               |
+| Low Energy Threshold    |                  20% | Approved initial value    |
+| Illumination Radius     |             Constant | Design decision           |
+| Lighting Curve          |         Conservative | Approved initial behavior |
+| Energy at Depletion     |              0 units | Design decision           |
+
+At a consumption rate of 0.20 units per second, a fully charged lantern takes approximately 500 seconds (8 minutes and 20 seconds) to deplete without recharge.
+
+This duration is a reference for initial balance testing, not a required level duration.
+
+### 9.1 Initial Lighting Curve
+
+| Energy | Intensity |
+| -----: | --------: |
+|   100% |      100% |
+|    75% |       97% |
+|    50% |       90% |
+|    25% |       65% |
+|    10% |       35% |
+|     5% |       20% |
+|     0% |        0% |
+
+These values must remain easy to adjust during playtesting.
+
+## 10. Future Considerations
+
+The following ideas are acknowledged but are not part of Prototype 0.0.8:
+
+- Inventory-based item management.
+- Reusable recharge stations with specific requirements.
+- Limited energy reserve zones.
+- Environmental illumination emitted by recharge crystals.
+- Additional crystal types or special recharge mechanics.
+- More advanced level-specific resource configurations.
+
+Future inventory functionality must pause gameplay and stop energy consumption while open.
+
+These features must not introduce unnecessary abstractions into the current implementation.
+
+## 11. Design and Implementation Principles
+
+The implementation must follow the existing architecture and project guidelines.
+
+- Reuse the existing `InteractiveObject` abstraction for recharge crystals.
+- Reuse `InteractionSystem` for player interaction.
+- Keep the lantern energy model independent from rendering.
+- Keep functional lighting calculations separate from purely visual effects.
+- Avoid introducing a generic resource manager or inventory system.
+- Avoid unnecessary event systems, ECS, or other premature abstractions.
+- Keep balance parameters easy to modify.
+- Preserve frame-rate-independent behavior.
+- Maintain consistency between rendered lighting and analytical lighting queries.
+
+The implementation should evolve with the prototype rather than attempting to anticipate the architecture of the entire game.
+
+---
+
+**Document Status:** Approved for Prototype 0.0.8 implementation planning.  
+**Next Milestones:** FL-02 — Implement Lantern Energy System; FL-03 — Integrate Energy with Lighting System.
+
+---
+
+<div align="center" style="font-size: 10px;">
+  <i>@mArtavia.Dev - Mauricio Artavia Monge</i>
+</div>
