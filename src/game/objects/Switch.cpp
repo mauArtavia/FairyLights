@@ -19,3 +19,11 @@ void Switch::interact() {
 SwitchState Switch::getState() const {
   return state;
 }
+
+float Switch::getMinVisibleIntensity() const {
+  return MIN_VISIBLE_INTENSITY;
+}
+
+float Switch::getMinInteractionIntensity() const {
+  return MIN_INTERACTION_INTENSITY;
+}

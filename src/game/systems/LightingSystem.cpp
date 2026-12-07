@@ -61,23 +61,30 @@ void LightingSystem::update(float x, float y) {
   generateOverlay();
 }
 
-void LightingSystem::generateOverlay() {
-  const float inverseRadius = 1.0f / LIGHT_RADIUS;
+float LightingSystem::computeFalloff(float dx, float dy) {
+  constexpr float inverseRadius = 1.0f / LIGHT_RADIUS;
 
+  const float distance = std::sqrt(dx * dx + dy * dy);
+
+  const float t = std::clamp(distance * inverseRadius, 0.0f, 1.0f);
+
+  return t * t * (3.0f - 2.0f * t);
+}
+
+float LightingSystem::getLightIntensity(const Vector2& screenPosition) const {
+  return 1.0f -
+         computeFalloff(screenPosition.x - lightX, screenPosition.y - lightY);
+}
+
+void LightingSystem::generateOverlay() {
   for (int y = 0; y < height; ++y) {
     for (int x = 0; x < width; ++x) {
       const float dx = static_cast<float>(x) - lightX;
       const float dy = static_cast<float>(y) - lightY;
 
-      const float distance = std::sqrt(dx * dx + dy * dy);
+      const float falloff = computeFalloff(dx, dy);
 
-      const float intensity = std::clamp(distance * inverseRadius, 0.0f, 1.0f);
-
-      const float smoothIntensity =
-          intensity * intensity * (3.0f - 2.0f * intensity);
-
-      const Uint8 alpha =
-          static_cast<Uint8>(smoothIntensity * MAX_DARKNESS_ALPHA);
+      const Uint8 alpha = static_cast<Uint8>(falloff * MAX_DARKNESS_ALPHA);
 
       pixels[static_cast<std::size_t>(y) * width + x] =
           SDL_MapRGBA(pixelFormat, 0, 0, 0, alpha);

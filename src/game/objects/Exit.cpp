@@ -38,3 +38,11 @@ bool Exit::consumeLockedAttempt() {
 
   return pending;
 }
+
+float Exit::getMinVisibleIntensity() const {
+  return MIN_VISIBLE_INTENSITY;
+}
+
+float Exit::getMinInteractionIntensity() const {
+  return MIN_INTERACTION_INTENSITY;
+}

@@ -89,6 +89,12 @@ bool Game::initialize() {
     return false;
   }
 
+  /*
+   * Place the light before the first frame so early lighting queries do
+   * not use the default light position.
+   */
+  updateLighting();
+
   running = true;
 
   return true;
@@ -127,13 +133,17 @@ void Game::processEvents() {
      */
     if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
         event.key.keysym.scancode == SDL_SCANCODE_E) {
-      interactionSystem.tryInteract(playerPosition);
+      interactionSystem.tryInteract(playerPosition,
+                                    [this](const Vector2& worldPosition) {
+                                      return getLightIntensityAt(worldPosition);
+                                    });
     }
   }
 }
 
 void Game::update() {
   updatePlayer();
+  updateLighting();
   updateMechanisms();
   checkExit();
 }
@@ -175,6 +185,28 @@ void Game::updatePlayer() {
   if (playerPosition.y < PLAYER_MIN_Y) { playerPosition.y = PLAYER_MIN_Y; }
 
   if (playerPosition.y > PLAYER_MAX_Y) { playerPosition.y = PLAYER_MAX_Y; }
+}
+
+void Game::updateLighting() {
+  /*
+   * The lantern is held slightly above the player's feet.
+   */
+  constexpr float LANTERN_HEIGHT = 12.0f;
+
+  const Vector2 lightPosition =
+      worldToScreen(playerPosition.x, playerPosition.y);
+
+  lightingSystem.update(lightPosition.x, lightPosition.y - LANTERN_HEIGHT);
+}
+
+float Game::getLightIntensityAt(const Vector2& worldPosition) const {
+  return lightingSystem.getLightIntensity(
+      worldToScreen(worldPosition.x, worldPosition.y));
+}
+
+bool Game::isVisible(const InteractiveObject& object) const {
+  return getLightIntensityAt(object.getPosition()) >=
+         object.getMinVisibleIntensity();
 }
 
 void Game::updateMechanisms() {
@@ -220,18 +252,11 @@ void Game::render() {
 
   /*
    * Environment objects are part of the world, so they are drawn
-   * before the darkness overlay is applied.
+   * before the darkness overlay is applied. Each one draws itself only
+   * while it receives enough light to be visible.
    */
   drawSwitch();
   drawExit();
-
-  /*
-   * Update the light source using the player's screen position.
-   */
-  const Vector2 lightPosition =
-      worldToScreen(playerPosition.x, playerPosition.y);
-
-  lightingSystem.update(lightPosition.x, lightPosition.y - 12.0f);
 
   /*
    * Apply the darkness overlay over the rendered world.
@@ -274,7 +299,12 @@ void Game::drawIsometricTile(int x, int y) {
   const bool isBoundary =
       x == 0 || x == ROOM_WIDTH - 1 || y == 0 || y == ROOM_HEIGHT - 1;
 
-  const bool isExit = x == EXIT_X && y == EXIT_Y;
+  /*
+   * The exit wall tile is part of the exit representation, so it only
+   * shows the exit while the exit is visible; otherwise it is a wall.
+   */
+  const bool isExit =
+      x == EXIT_X && y == EXIT_Y && roomExit != nullptr && isVisible(*roomExit);
 
   const Vector2 center =
       worldToScreen(static_cast<float>(x), static_cast<float>(y));
@@ -382,7 +412,7 @@ void Game::drawPlayer() {
 }
 
 void Game::drawSwitch() {
-  if (roomSwitch == nullptr) { return; }
+  if (roomSwitch == nullptr || !isVisible(*roomSwitch)) { return; }
 
   const Vector2 position = roomSwitch->getPosition();
   const Vector2 screenPosition = worldToScreen(position.x, position.y);
@@ -443,7 +473,7 @@ SDL_Color Game::getExitColor() const {
 }
 
 void Game::drawExit() {
-  if (roomExit == nullptr) { return; }
+  if (roomExit == nullptr || !isVisible(*roomExit)) { return; }
 
   const Vector2 position = roomExit->getPosition();
   const Vector2 screenPosition = worldToScreen(position.x, position.y);

@@ -1,6 +1,8 @@
 #ifndef FAIRY_LIGHTS_LIGHTING_SYSTEM_H
 #define FAIRY_LIGHTS_LIGHTING_SYSTEM_H
 
+#include "../Vector2.h"
+
 #include <SDL2/SDL.h>
 #include <cstddef>
 #include <vector>
@@ -43,7 +45,29 @@ class LightingSystem {
      */
     void render();
 
+    /**
+     * @brief Returns the light intensity at a screen position.
+     *
+     * Computed analytically with the same radial model and smoothstep
+     * falloff used to build the darkness overlay; the overlay texture is
+     * never sampled.
+     *
+     * @param screenPosition Position in screen coordinates.
+     * @return 1.0f at the light source, decreasing smoothly with the
+     * distance, and 0.0f at or beyond LIGHT_RADIUS.
+     */
+    float getLightIntensity(const Vector2& screenPosition) const;
+
   private:
+    /**
+     * @brief Smoothstep falloff shared by the overlay and intensity queries.
+     *
+     * @param dx Horizontal offset from the light source, in pixels.
+     * @param dy Vertical offset from the light source, in pixels.
+     * @return 0.0f at the light source, 1.0f at or beyond LIGHT_RADIUS.
+     */
+    static float computeFalloff(float dx, float dy);
+
     /**
      * @brief Generates the radial darkness mask.
      */

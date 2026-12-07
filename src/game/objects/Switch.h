@@ -49,6 +49,28 @@ class Switch : public InteractiveObject {
      */
     SwitchState getState() const;
 
+    /**
+     * @brief Requires the standard light level to be visible.
+     */
+    float getMinVisibleIntensity() const override;
+
+    /**
+     * @brief Light level required to interact.
+     *
+     * A standard switch must be clearly lit to be operated.
+     */
+    float getMinInteractionIntensity() const override;
+
+    /**
+     * @brief Light intensity required for the switch to be visible.
+     */
+    static constexpr float MIN_VISIBLE_INTENSITY = STANDARD_VISIBLE_INTENSITY;
+
+    /**
+     * @brief Light intensity required to interact with the switch.
+     */
+    static constexpr float MIN_INTERACTION_INTENSITY = 0.25f;
+
   private:
     /**
      * @brief Switch position in world coordinates.

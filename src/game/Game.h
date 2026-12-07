@@ -123,6 +123,30 @@ class Game {
     void updatePlayer();
 
     /**
+     * @brief Moves the lantern light to the player's current position.
+     *
+     * Called right after the player moves, so every lighting query made
+     * afterwards (visibility, interaction) matches the current frame.
+     */
+    void updateLighting();
+
+    /**
+     * @brief Returns the light intensity at a world position.
+     *
+     * Converts the position to screen coordinates and queries the
+     * lighting system.
+     *
+     * @param worldPosition Position in world coordinates.
+     * @return Normalized light intensity in [0, 1].
+     */
+    float getLightIntensityAt(const Vector2& worldPosition) const;
+
+    /**
+     * @brief Indicates whether an object receives enough light to be seen.
+     */
+    bool isVisible(const InteractiveObject& object) const;
+
+    /**
      * @brief Applies the room mechanism rules to the room objects.
      *
      * Currently the exit is unlocked while the switch is active and

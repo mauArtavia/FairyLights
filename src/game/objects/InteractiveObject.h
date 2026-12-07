@@ -41,9 +41,38 @@ class InteractiveObject {
      * @brief Performs the object's interaction.
      *
      * Only called by the InteractionSystem after canInteract() returned
-     * true for this object.
+     * true and the object's light requirement for interaction was met.
      */
     virtual void interact() = 0;
+
+    /**
+     * @brief Minimum light intensity required for the object to be visible.
+     *
+     * Visibility only affects rendering: hidden objects keep existing and
+     * keep their state. Intensities are normalized to [0, 1].
+     *
+     * @return 0.0f by default, meaning always visible.
+     */
+    virtual float getMinVisibleIntensity() const {
+      return 0.0f;
+    }
+
+    /**
+     * @brief Minimum light intensity required to interact with the object.
+     *
+     * Independent from the visibility requirement and from canInteract().
+     *
+     * @return 0.0f by default, meaning no light is required.
+     */
+    virtual float getMinInteractionIntensity() const {
+      return 0.0f;
+    }
+
+    /**
+     * @brief Standard visibility threshold for objects that are only seen
+     * when lit.
+     */
+    static constexpr float STANDARD_VISIBLE_INTENSITY = 0.15f;
 };
 
 #endif // FAIRY_LIGHTS_INTERACTIVE_OBJECT_H

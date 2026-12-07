@@ -76,6 +76,28 @@ class Exit : public InteractiveObject {
      */
     bool consumeLockedAttempt();
 
+    /**
+     * @brief Requires the standard light level to be visible.
+     */
+    float getMinVisibleIntensity() const override;
+
+    /**
+     * @brief Light level required to interact.
+     *
+     * The exit can be used even while it is hidden in the dark.
+     */
+    float getMinInteractionIntensity() const override;
+
+    /**
+     * @brief Light intensity required for the exit to be visible.
+     */
+    static constexpr float MIN_VISIBLE_INTENSITY = STANDARD_VISIBLE_INTENSITY;
+
+    /**
+     * @brief Light intensity required to interact with the exit.
+     */
+    static constexpr float MIN_INTERACTION_INTENSITY = 0.0f;
+
   private:
     /**
      * @brief Exit position in world coordinates.
