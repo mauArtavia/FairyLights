@@ -24,7 +24,7 @@ The main goal is to explore whether a simple gameplay concept based on limited v
 
 ## Current Status
 
-### Prototype 0.0.6 — Lantern & Visibility
+### Prototype 0.0.7 — Interaction & Environment
 
 The project currently provides:
 
@@ -45,19 +45,30 @@ The project currently provides:
 - Frame-independent movement using delta time
 - Normalized diagonal movement
 - Basic room boundary constraints
-- Exit proximity detection and victory condition
 - Player-centered radial lighting
 - Smooth transition between illuminated and dark areas
 - Darkness overlay rendered over the game world
 - Independent `LightingSystem` component
+- Analytical light intensity queries based on the same falloff as the overlay
+- Single-press interaction using the `E` key
+- Independent `InteractionSystem` component
+- Common `InteractiveObject` interface
+- Reversible switch with `Inactive` and `Active` states
+- Exit with `Locked` and `Unlocked` states
+- Exit unlocked only while the switch is active
+- Escape through explicit interaction with the unlocked exit
+- Light-dependent object visibility
+- Light-dependent interaction requirements
 
 The current prototype renders an `8 × 6` isometric room using `64 × 32` tiles.
 
-The player can move around the room, illuminate the surrounding area, and reach the exit to complete the prototype.
+The player can move around the room and illuminate the surrounding area. To escape, the player must activate the switch, walk to the exit, and press `E` to use it. Turning the switch off locks the exit again, and reaching the exit is not enough to escape on its own.
 
-The lighting system currently uses a radial darkness mask centered on the player's screen position. The mask is generated using a smooth intensity curve and rendered as an SDL2 texture.
+The lighting system uses a radial darkness mask centered on the player's screen position. The mask is generated using a smooth intensity curve and rendered as an SDL2 texture. The same curve is used to answer light intensity queries, which decide whether objects are visible and whether they can be used.
 
-The room and player are still represented using basic SDL2 primitives. Visual assets, puzzle mechanics, and additional lighting abilities remain future development goals.
+Objects are only visible when the light intensity at their position meets their visibility requirement. Their interaction requirements are evaluated independently. The switch must be lit to be seen and used, and it keeps its state while hidden in the dark. The exit is only drawn when lit, but it can be used even in darkness.
+
+The room, player, and objects are still represented using basic SDL2 primitives. Visual assets and additional lighting abilities remain future development goals.
 
 ### Completed Milestones
 
@@ -122,22 +133,25 @@ Introduced the first implementation of the game's defining visual mechanic.
 - Integration with the game rendering pipeline
 - SDL resource management and error reporting
 
-### Next Milestone
-
 #### Prototype 0.0.7 — Interaction & Environment
 
-The next milestone focuses on introducing basic interactions between the player and the environment.
+Introduced the first environmental puzzle, connecting the player, the room, and the lighting system.
 
-Planned improvements include:
+- Interaction mechanics and activation rules
+- `InteractionSystem` selecting the closest eligible object within range
+- Single-press interaction using the `E` key
+- `InteractiveObject` interface with independent light requirements for visibility and interaction
+- Reversible switch with `Inactive` and `Active` states
+- Exit that is locked by default and unlocked while the switch is active
+- Escape requiring explicit interaction, replacing the previous proximity-based exit
+- Visual feedback for switch and exit states, including attempts to use a locked exit
+- Analytical light intensity queries in `LightingSystem`
+- Object visibility and interaction integrated with lighting
+- Functional validation of the interaction and environment systems
 
-- Define interaction mechanics and activation rules
-- Implement a basic interaction system
-- Introduce interactive environment objects
-- Implement an exit mechanism that can be revealed or unlocked
-- Integrate interactions with existing lighting and visibility systems
-- Validate the interaction and environment systems
+### Next Steps
 
-The objective is to introduce the first meaningful environmental puzzle while keeping the implementation simple and consistent with the existing architecture.
+Future development goals are still being defined.
 
 ## Development Rules
 
@@ -183,6 +197,13 @@ cmake --build build
 ./build/FairyLights
 ```
 
+### Controls
+
+| Key | Action |
+| --- | --- |
+| `W` `A` `S` `D` | Move |
+| `E` | Interact |
+
 ## Continuous Integration
 
 Fairy Lights uses GitHub Actions to automatically validate the project build.
@@ -208,13 +229,61 @@ SDL2 provides low-level functionality such as window management, input handling,
 
 Game-specific systems are implemented by the project itself.
 
+The game world uses logical world coordinates that are converted to screen coordinates through an isometric projection before being rendered by SDL2. The shared `Vector2` type represents positions in both coordinate spaces.
+
+### Game
+
 The `Game` class coordinates the main application lifecycle, including SDL initialization, the game loop, event processing, rendering, and resource cleanup.
 
-The game world uses logical world coordinates that are converted to screen coordinates through an isometric projection before being rendered by SDL2.
+It also coordinates the systems and room objects:
 
-The `LightingSystem` is responsible for generating and rendering the radial darkness overlay. It is kept separate from the main game class to isolate lighting-related functionality and resource management.
+- Moves the lantern light to the player's position after each movement update
+- Forwards `E` key presses to the `InteractionSystem`, together with a light intensity callback
+- Converts world positions to screen positions before querying the `LightingSystem`
+- Applies the room rule that unlocks the exit while the switch is active
+- Draws only the objects that receive enough light to be visible
 
-The current room geometry and player logic remain inside the existing game structure until additional complexity justifies further separation.
+### LightingSystem
+
+The `LightingSystem` is responsible for generating and rendering the radial darkness overlay.
+
+It also exposes an analytical light intensity query for screen positions. The query uses the same smooth falloff as the overlay and never samples the overlay texture.
+
+It does not depend on `Game`, the `InteractionSystem`, or the room objects.
+
+### InteractionSystem
+
+The `InteractionSystem` owns the interactive objects and resolves interaction requests.
+
+When the player presses `E`, it selects the closest object that is available, within interaction range, and lit enough to meet its interaction requirement. An object that does not meet its conditions never blocks the selection of another valid object.
+
+It receives light information through a callback supplied by `Game`, so it does not depend on SDL, `Game`, or the `LightingSystem`.
+
+### InteractiveObject
+
+`InteractiveObject` is the common interface for objects the player can use. It defines the object's position, availability, and interaction behavior.
+
+Each object can declare two independent light requirements: one to be visible and one to be used. By default, objects require no light.
+
+### Switch
+
+`Switch` is a reversible switch that toggles between `Inactive` and `Active` on each interaction.
+
+It requires light to be visible and a higher light level to be used. Its state is preserved while it is hidden in the dark.
+
+### Exit
+
+`Exit` has `Locked` and `Unlocked` states. Interacting with an unlocked exit lets the player escape, while interacting with a locked exit only produces feedback. The exit can be interacted with regardless of its visibility, including in complete darkness.
+
+It requires light to be visible, but it can be used even in darkness.
+
+`Switch` and `Exit` do not know about each other. The relationship between them is defined only by `Game`.
+
+### Ownership
+
+The `InteractionSystem` owns the room objects. `Game` keeps non-owning pointers to read their states for rendering and to coordinate the switch and the exit.
+
+The current room geometry, room layout, and player logic remain inside the existing game structure until additional complexity justifies further separation.
 
 The architecture will intentionally evolve alongside the prototype instead of being fully designed in advance.
 
@@ -225,13 +294,21 @@ FairyLights/
 ├── .github/
 │   └── workflows/
 │       └── ci.yml
-├── assets/
 ├── src/
 │   ├── main.cpp
 │   └── game/
 │       ├── Game.cpp
 │       ├── Game.h
+│       ├── Vector2.h
+│       ├── objects/
+│       │   ├── Exit.cpp
+│       │   ├── Exit.h
+│       │   ├── InteractiveObject.h
+│       │   ├── Switch.cpp
+│       │   └── Switch.h
 │       └── systems/
+│           ├── InteractionSystem.cpp
+│           ├── InteractionSystem.h
 │           ├── LightingSystem.cpp
 │           └── LightingSystem.h
 ├── .vscode/
