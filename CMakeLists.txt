@@ -14,6 +14,7 @@ find_package(SDL2 REQUIRED)
 add_executable(FairyLights
     src/main.cpp
     src/game/Game.cpp
+    src/game/Lantern.cpp
     src/game/systems/LightingSystem.cpp
     src/game/systems/InteractionSystem.cpp
     src/game/objects/Switch.cpp

@@ -1,6 +1,7 @@
 #ifndef FAIRY_LIGHTS_GAME_H
 #define FAIRY_LIGHTS_GAME_H
 
+#include "Lantern.h"
 #include "Vector2.h"
 #include "objects/Exit.h"
 #include "objects/Switch.h"
@@ -60,10 +61,10 @@ class Game {
     void processEvents();
 
     /**
-     * @brief Updates the game state.
+     * @brief Updates the gameplay state for the current frame.
      *
-     * This method is intentionally empty during the current prototype
-     * stage. Gameplay logic will be introduced here later.
+     * Drains the lantern and updates the player, lighting, mechanisms
+     * and exit. It is skipped entirely while the game is paused.
      */
     void update();
 
@@ -169,6 +170,14 @@ class Game {
     bool running;
 
     /**
+     * @brief Indicates whether gameplay is paused.
+     *
+     * While paused, events are still processed and frames are still
+     * rendered, but gameplay updates and interactions are skipped.
+     */
+    bool paused = false;
+
+    /**
      * @brief Main application window.
      */
     SDL_Window* window;
@@ -187,6 +196,11 @@ class Game {
      * @brief Manages interactive objects and resolves player interactions.
      */
     InteractionSystem interactionSystem;
+
+    /**
+     * @brief The player's lantern and its energy supply.
+     */
+    Lantern lantern;
 
     /**
      * @brief Non-owning pointer to the room switch.

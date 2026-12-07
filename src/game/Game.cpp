@@ -114,7 +114,13 @@ int Game::run() {
     previousTime = currentTime;
 
     processEvents();
-    update();
+
+    /*
+     * deltaTime is still measured every frame while paused, so the first
+     * frame after resuming only covers that frame, not the whole pause.
+     */
+    if (!paused) { update(); }
+
     render();
   }
 
@@ -128,20 +134,30 @@ void Game::processEvents() {
     if (event.type == SDL_QUIT) { running = false; }
 
     /*
-     * Interaction is a single-press action: held keys generate repeated
-     * SDL_KEYDOWN events with a non-zero repeat flag, which are ignored.
+     * Pause and interaction are single-press actions: held keys generate
+     * repeated SDL_KEYDOWN events with a non-zero repeat flag, which are
+     * ignored.
      */
-    if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
-        event.key.keysym.scancode == SDL_SCANCODE_E) {
-      interactionSystem.tryInteract(playerPosition,
-                                    [this](const Vector2& worldPosition) {
-                                      return getLightIntensityAt(worldPosition);
-                                    });
+    if (event.type == SDL_KEYDOWN && event.key.repeat == 0) {
+      if (event.key.keysym.scancode == SDL_SCANCODE_P) { paused = !paused; }
+
+      if (!paused && event.key.keysym.scancode == SDL_SCANCODE_E) {
+        interactionSystem.tryInteract(
+            playerPosition, [this](const Vector2& worldPosition) {
+              return getLightIntensityAt(worldPosition);
+            });
+      }
     }
   }
 }
 
 void Game::update() {
+  /*
+   * The lantern drains every active frame, whether or not the player
+   * moves.
+   */
+  lantern.update(deltaTime);
+
   updatePlayer();
   updateLighting();
   updateMechanisms();

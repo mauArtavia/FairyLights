@@ -24,7 +24,9 @@ The main goal is to explore whether a simple gameplay concept based on limited v
 
 ## Current Status
 
-### Prototype 0.0.7 — Interaction & Environment
+### Prototype 0.0.8 — Light & Resource Management (in progress)
+
+FL-02 — Implement Lantern Energy System is implemented. The lantern now has a limited energy supply that drains during active gameplay, and the game can be paused.
 
 The project currently provides:
 
@@ -59,6 +61,15 @@ The project currently provides:
 - Escape through explicit interaction with the unlocked exit
 - Light-dependent object visibility
 - Light-dependent interaction requirements
+- Independent `Lantern` energy model
+- Default maximum and initial lantern energy of 100 units
+- Continuous energy drain of 0.20 units per second, independent of player movement
+- Partial recharges based on a fraction of the missing energy
+- Recharge results rounded up to the next tenth, unless already an exact tenth
+- Low-energy state at or below 20% of maximum energy
+- Depleted state at zero energy
+- Energy reset to its initial value
+- Pause and resume using the `P` key
 
 The current prototype renders an `8 × 6` isometric room using `64 × 32` tiles.
 
@@ -67,6 +78,12 @@ The player can move around the room and illuminate the surrounding area. To esca
 The lighting system uses a radial darkness mask centered on the player's screen position. The mask is generated using a smooth intensity curve and rendered as an SDL2 texture. The same curve is used to answer light intensity queries, which decide whether objects are visible and whether they can be used.
 
 Objects are only visible when the light intensity at their position meets their visibility requirement. Their interaction requirements are evaluated independently. The switch must be lit to be seen and used, and it keeps its state while hidden in the dark. The exit is only drawn when lit, but it can be used even in darkness.
+
+The lantern drains energy every frame while the game is active, whether or not the player moves. A fully charged lantern takes about 500 seconds (8 minutes and 20 seconds) to deplete. Recharges recover a fraction of the missing energy rather than of the maximum capacity, and never exceed the maximum.
+
+Pressing `P` pauses or resumes the game. While paused, energy drain, player movement, interactions, mechanisms, and timers stop, while rendering and event processing continue, so the window can still be closed. Time spent paused is never drained when the game resumes.
+
+At this stage, lantern energy does not yet affect the visible lighting or object visibility: the light keeps its full intensity at any energy level. There is no HUD to display the energy and no recharge crystals yet, so energy is not visible in game and cannot be recovered during play.
 
 The room, player, and objects are still represented using basic SDL2 primitives. Visual assets and additional lighting abilities remain future development goals.
 
@@ -151,7 +168,12 @@ Introduced the first environmental puzzle, connecting the player, the room, and 
 
 ### Next Steps
 
-Future development goals are still being defined.
+The remaining work for Prototype 0.0.8 is described in the [Lantern Energy System](docs/design/lantern-energy.md) design document:
+
+- FL-03 — Integrate Energy with Lighting System: make the lantern's illumination intensity depend on its remaining energy
+- Energy HUD and low-energy warning
+- Recharge crystals
+- Level-specific initial energy and crystal placement
 
 ## Development Rules
 
@@ -199,10 +221,11 @@ cmake --build build
 
 ### Controls
 
-| Key | Action |
-| --- | --- |
-| `W` `A` `S` `D` | Move |
-| `E` | Interact |
+| Key             | Action         |
+| --------------- | -------------- |
+| `W` `A` `S` `D` | Move           |
+| `E`             | Interact       |
+| `P`             | Pause / resume |
 
 ## Continuous Integration
 
@@ -242,6 +265,14 @@ It also coordinates the systems and room objects:
 - Converts world positions to screen positions before querying the `LightingSystem`
 - Applies the room rule that unlocks the exit while the switch is active
 - Draws only the objects that receive enough light to be visible
+- Owns the `Lantern` and drains it every active frame
+- Toggles the pause state with `P` and skips gameplay updates while paused
+
+### Lantern
+
+The `Lantern` class models the lantern's energy supply: maximum, initial, and current energy, continuous drain, partial recharges, reset, and the low-energy and depleted states.
+
+It only holds energy values. It does not depend on SDL, `Game`, the `LightingSystem`, or the `InteractionSystem`.
 
 ### LightingSystem
 
@@ -294,11 +325,16 @@ FairyLights/
 ├── .github/
 │   └── workflows/
 │       └── ci.yml
+├── docs/
+│   └── design/
+│       └── lantern-energy.md
 ├── src/
 │   ├── main.cpp
 │   └── game/
 │       ├── Game.cpp
 │       ├── Game.h
+│       ├── Lantern.cpp
+│       ├── Lantern.h
 │       ├── Vector2.h
 │       ├── objects/
 │       │   ├── Exit.cpp

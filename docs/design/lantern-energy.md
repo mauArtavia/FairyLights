@@ -380,10 +380,99 @@ The implementation must follow the existing architecture and project guidelines.
 
 The implementation should evolve with the prototype rather than attempting to anticipate the architecture of the entire game.
 
+## 12. Implementation Status — FL-02
+
+This section records what FL-02 — Implement Lantern Energy System delivered. It does not change the approved design in Sections 1 to 11, which remain the reference for all lantern behavior.
+
+### 12.1 Approved Design Rules Covered by FL-02
+
+FL-02 addresses the following approved rules:
+
+| Rule                                                               | Section |
+| ------------------------------------------------------------------ | ------- |
+| Energy invariant `0 ≤ currentEnergy ≤ maxEnergy`                   | 2.1     |
+| `reset()` restores the lantern's initial energy                    | 2.2     |
+| Frame-rate-independent continuous consumption                      | 3.1     |
+| Consumption independent of player movement                         | 3       |
+| Consumption disabled while paused                                  | 3.2     |
+| Energy clamped at zero on depletion                                | 3.3     |
+| Low-energy and depleted states, mutually exclusive                 | 5       |
+| Recovery as a fraction of the missing energy                       | 6.2     |
+| Recovery allowed while `currentEnergy < maxEnergy` (strict)        | 6.4     |
+| Global maximum energy, consumption rate and low-energy threshold   | 8, 9    |
+
+The Section 2.2 rule that initial energy is restored when a level restarts is only partially covered. `Lantern::reset()` is implemented and restores the initial energy, but the game has no level restart yet, so nothing calls it (see Section 12.4).
+
+### 12.2 Implemented Behavior
+
+The energy model is implemented by the `Lantern` class (`src/game/Lantern.h`, `src/game/Lantern.cpp`). It does not depend on SDL, `Game`, `LightingSystem` or `InteractionSystem`.
+
+| Parameter               |     Implemented Value |
+| ----------------------- | --------------------: |
+| Maximum Energy          |             100 units |
+| Initial Energy          |             100 units |
+| Energy Consumption Rate |     0.20 units/second |
+| Low Energy Threshold    | 20% of maximum energy |
+
+The values are constants in `Lantern.h`, so they remain easy to adjust during playtesting.
+
+Implemented behavior:
+
+- `update(deltaTime)` applies the consumption formula from Section 3.1. Non-positive delta times are ignored, and a depleted lantern stays at zero.
+- `recharge(recoveryFraction)` applies the recovery formula from Section 6.2. Fractions outside `[0, 1]` are ignored, and nothing happens when energy is already at maximum.
+- `reset()` restores the current energy to the lantern's initial energy.
+- `isLowEnergy()` is true when energy is at or below 20% of the maximum and above zero.
+- `isDepleted()` is true when energy is zero.
+- `getEnergyPercentage()` returns the current energy as a fraction of the maximum, between 0 and 1.
+
+`Game` owns one `Lantern` and calls `update(deltaTime)` every frame while gameplay is active, whether or not the player moves.
+
+A minimal pause is available through the `P` key:
+
+- `P` toggles between paused and active. Repeated key events from a held key are ignored.
+- While paused, energy consumption, player movement, interactions, mechanisms and timers stop.
+- Rendering and event processing continue, so the window can still be closed.
+- Delta time keeps being measured while paused, so resuming never drains the time spent paused.
+
+### 12.3 Implementation Refinement: Recharge Rounding
+
+During FL-02, a rounding rule was added on top of the recovery formula in Section 6.2. A recharge is applied in this order:
+
+1. The recovered energy is calculated with the formula from Section 6.2.
+2. The result is rounded up to the next tenth of a unit. A result that already is an exact tenth is kept unchanged.
+3. The rounded result is limited to the maximum energy, so it never exceeds it.
+
+| Formula Result | Stored Energy |
+| -------------: | ------------: |
+|           99.0 |          99.0 |
+|          99.01 |          99.1 |
+|           99.1 |          99.1 |
+|          99.11 |          99.2 |
+|          99.91 |         100.0 |
+
+All recovery examples in Section 6.3 already produce exact tenths, so they are unaffected. A lantern at 99.9 can still be recharged, as Section 6.4 requires; a 25% recovery from 99.9 now stores 100 instead of 99.925.
+
+The rounding applies only to recharges. Continuous consumption is not rounded.
+
+### 12.4 Reserved for FL-03 and Later
+
+The following approved rules are not implemented yet:
+
+- Energy-dependent illumination intensity and the conservative intensity curve (Section 4.1). The lantern light currently keeps its full intensity at any energy level.
+- Shared effective intensity for rendered lighting and analytical queries (Section 4.2), and the loss of functional illumination on depletion (Section 3.3).
+- Residual player glow (Section 4.3).
+- HUD and low-energy warning (Section 5).
+- Recharge crystals, their collection rules and visual behavior (Sections 6 and 7). `Lantern::recharge()` exists, but nothing in the game calls it yet.
+- Level-specific initial energy and crystal placement (Sections 2.2 and 8). The lantern currently always starts with the default initial energy.
+- Restoring initial energy when a level restarts (Section 2.2). `Lantern::reset()` exists, but the game has no level restart yet.
+- Main menu, loading screen and inventory states (Section 3.2). Only active gameplay and the minimal pause exist.
+
 ---
 
 **Document Status:** Approved for Prototype 0.0.8 implementation planning.  
-**Next Milestones:** FL-02 — Implement Lantern Energy System; FL-03 — Integrate Energy with Lighting System.
+**Next Milestones:** FL-03 — Integrate Energy with Lighting System.
+
+**Implementation Status:** FL-02 — Implement Lantern Energy System implemented (see Section 12).
 
 ---
 
