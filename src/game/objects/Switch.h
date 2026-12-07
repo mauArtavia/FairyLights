@@ -1,0 +1,64 @@
+#ifndef FAIRY_LIGHTS_SWITCH_H
+#define FAIRY_LIGHTS_SWITCH_H
+
+#include "../Vector2.h"
+#include "InteractiveObject.h"
+
+/**
+ * @enum SwitchState
+ * @brief Possible states of a Switch.
+ */
+enum class SwitchState { Inactive, Active };
+
+/**
+ * @class Switch
+ * @brief Environment switch that toggles between two states.
+ *
+ * Each interaction alternates the switch between Inactive and Active.
+ * The switch starts Inactive. It holds no lighting conditions or
+ * mechanism logic; those will be introduced by later tasks.
+ */
+class Switch : public InteractiveObject {
+  public:
+    /**
+     * @brief Constructs an inactive switch at the given world position.
+     *
+     * @param position Switch position in world coordinates.
+     */
+    explicit Switch(const Vector2& position);
+
+    /**
+     * @brief Returns the switch position in world coordinates.
+     */
+    Vector2 getPosition() const override;
+
+    /**
+     * @brief Indicates whether the switch accepts interaction.
+     *
+     * @return Always true in the current prototype.
+     */
+    bool canInteract() const override;
+
+    /**
+     * @brief Toggles the switch between Inactive and Active.
+     */
+    void interact() override;
+
+    /**
+     * @brief Returns the current state of the switch.
+     */
+    SwitchState getState() const;
+
+  private:
+    /**
+     * @brief Switch position in world coordinates.
+     */
+    Vector2 position;
+
+    /**
+     * @brief Current state of the switch.
+     */
+    SwitchState state;
+};
+
+#endif // FAIRY_LIGHTS_SWITCH_H

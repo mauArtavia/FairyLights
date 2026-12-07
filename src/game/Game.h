@@ -2,6 +2,7 @@
 #define FAIRY_LIGHTS_GAME_H
 
 #include "Vector2.h"
+#include "objects/Switch.h"
 #include "systems/InteractionSystem.h"
 #include "systems/LightingSystem.h"
 
@@ -101,6 +102,11 @@ class Game {
     void drawPlayer();
 
     /**
+     * @brief Draws the room switch, reflecting its current state.
+     */
+    void drawSwitch();
+
+    /**
      * @brief Updates the player's position based on keyboard input.
      */
     void updatePlayer();
@@ -134,6 +140,16 @@ class Game {
      * @brief Manages interactive objects and resolves player interactions.
      */
     InteractionSystem interactionSystem;
+
+    /**
+     * @brief Non-owning pointer to the room switch.
+     *
+     * The switch is owned by interactionSystem. Game keeps this pointer
+     * only to read the switch state when drawing it. It must not be
+     * deleted through this pointer, nor used after interactionSystem
+     * destroys the object.
+     */
+    Switch* roomSwitch = nullptr;
 
     /**
      * @brief Width of an isometric tile in the screen pixels.
@@ -179,6 +195,19 @@ class Game {
      * @brief Y coordinate of the room exit.
      */
     static constexpr int EXIT_Y = ROOM_HEIGHT / 2;
+
+    /**
+     * @brief X coordinate of the room switch.
+     *
+     * Placed close to the player's starting position so it is within
+     * interaction range, without overlapping the player or the exit.
+     */
+    static constexpr float SWITCH_X = PLAYER_START_X - 0.5f;
+
+    /**
+     * @brief Y coordinate of the room switch.
+     */
+    static constexpr float SWITCH_Y = PLAYER_START_Y + 0.5f;
 
     /**
      * @brief Minimum X coordinate the player can occupy.

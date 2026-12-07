@@ -16,6 +16,7 @@ add_executable(FairyLights
     src/game/Game.cpp
     src/game/systems/LightingSystem.cpp
     src/game/systems/InteractionSystem.cpp
+    src/game/objects/Switch.cpp
 )
 
 target_link_libraries(FairyLights

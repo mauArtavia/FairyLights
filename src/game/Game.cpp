@@ -2,10 +2,20 @@
 
 #include <cmath>
 #include <iostream>
+#include <memory>
+#include <utility>
 
 Game::Game()
     : running(false), window(nullptr), renderer(nullptr),
-      playerPosition{PLAYER_START_X, PLAYER_START_Y}, deltaTime(0.0f) {}
+      playerPosition{PLAYER_START_X, PLAYER_START_Y}, deltaTime(0.0f) {
+  /*
+   * The interaction system takes ownership of the switch. Game keeps a
+   * non-owning pointer only to read its state while rendering.
+   */
+  auto switchObject = std::make_unique<Switch>(Vector2{SWITCH_X, SWITCH_Y});
+  roomSwitch = switchObject.get();
+  interactionSystem.addObject(std::move(switchObject));
+}
 
 Game::~Game() {
   lightingSystem.shutdown();
@@ -194,6 +204,12 @@ void Game::render() {
   }
 
   /*
+   * Environment objects are part of the world, so they are drawn
+   * before the darkness overlay is applied.
+   */
+  drawSwitch();
+
+  /*
    * Update the light source using the player's screen position.
    */
   const Vector2 lightPosition =
@@ -344,4 +360,52 @@ void Game::drawPlayer() {
 
   SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
   SDL_RenderFillRect(renderer, &playerRect);
+}
+
+void Game::drawSwitch() {
+  if (roomSwitch == nullptr) { return; }
+
+  const Vector2 position = roomSwitch->getPosition();
+  const Vector2 screenPosition = worldToScreen(position.x, position.y);
+
+  const bool isActive = roomSwitch->getState() == SwitchState::Active;
+
+  const int baseX = static_cast<int>(screenPosition.x);
+  const int baseY = static_cast<int>(screenPosition.y);
+
+  /*
+   * The switch is represented by a small diamond base on the floor
+   * and a lever-like block standing on it. Both use a dim color while
+   * inactive and a bright warm color while active.
+   */
+  constexpr int BASE_HALF_WIDTH = 10;
+  constexpr int BASE_HALF_HEIGHT = 5;
+  constexpr int LEVER_WIDTH = 8;
+  constexpr int LEVER_HEIGHT = 14;
+
+  if (isActive) {
+    SDL_SetRenderDrawColor(renderer, 255, 220, 80, 255);
+  } else {
+    SDL_SetRenderDrawColor(renderer, 70, 70, 90, 255);
+  }
+
+  const SDL_Point basePoints[] = {{baseX, baseY - BASE_HALF_HEIGHT},
+                                  {baseX + BASE_HALF_WIDTH, baseY},
+                                  {baseX, baseY + BASE_HALF_HEIGHT},
+                                  {baseX - BASE_HALF_WIDTH, baseY},
+                                  {baseX, baseY - BASE_HALF_HEIGHT}};
+
+  SDL_RenderDrawLines(renderer, basePoints, 5);
+
+  const SDL_Rect leverRect{baseX - LEVER_WIDTH / 2, baseY - LEVER_HEIGHT,
+                           LEVER_WIDTH, LEVER_HEIGHT};
+
+  SDL_RenderFillRect(renderer, &leverRect);
+
+  /*
+   * A light outline keeps the inactive switch readable against the
+   * dark floor and darkness overlay.
+   */
+  SDL_SetRenderDrawColor(renderer, 160, 160, 180, 255);
+  SDL_RenderDrawRect(renderer, &leverRect);
 }
