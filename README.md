@@ -30,6 +30,8 @@ FL-02 — Implement Lantern Energy System is implemented. The lantern now has a 
 
 FL-08 — Implement Room Restart is implemented. The player can restart the room after an explicit confirmation, restoring its initial state.
 
+FL-03 — Integrate Energy with Lighting System is implemented. The lantern's light now dims as its energy drains, and object visibility and interaction follow the dimmed light.
+
 The project currently provides:
 
 - C++17 project configuration
@@ -53,7 +55,7 @@ The project currently provides:
 - Smooth transition between illuminated and dark areas
 - Darkness overlay rendered over the game world
 - Independent `LightingSystem` component
-- Analytical light intensity queries based on the same falloff as the overlay
+- Analytical light intensity queries based on the same light model as the overlay
 - Single-press interaction using the `E` key
 - Independent `InteractionSystem` component
 - Common `InteractiveObject` interface
@@ -71,6 +73,8 @@ The project currently provides:
 - Low-energy state at or below 20% of maximum energy
 - Depleted state at zero energy
 - Energy reset to its initial value
+- Energy-dependent light intensity following a smooth, monotone curve, with a constant light radius
+- No functional light when the lantern is depleted
 - Pause and resume using the `P` key
 - Full room restart using the `R` key, confirmed with `Enter` or cancelled with `Esc`
 
@@ -88,7 +92,9 @@ Pressing `P` pauses or resumes the game. While paused, energy drain, player move
 
 Pressing `R` opens a restart confirmation, shown in the window title, even while the game is paused. While it is open, gameplay and energy drain stop and only `Enter` and `Esc` are handled. `Enter` restores the player's starting position, the lantern's initial energy, the switch, the exit, and the locked-exit feedback, and leaves the game unpaused. `Esc` closes the confirmation without changing anything, keeping the previous pause state.
 
-At this stage, lantern energy does not yet affect the visible lighting or object visibility: the light keeps its full intensity at any energy level. There is no HUD to display the energy and no recharge crystals yet, so energy is not visible in game and cannot be recovered during play.
+The lantern's light intensity depends on its remaining energy. It stays strong during most of the charge and fades as the lantern approaches depletion, following the conservative curve of the design document, while the light radius stays the same. The dimmed light is used both for the darkness overlay and for the light queries, so objects become hidden and unusable as the light fades. A depleted lantern provides no functional light: the room is covered by the regular maximum darkness, the switch cannot be seen or used, and the player can still move and use the exit, which works in darkness.
+
+There is no HUD to display the energy and no recharge crystals yet, so energy cannot be recovered during play. If the lantern runs too low before the switch is activated, restarting the room with `R` restores it.
 
 The room, player, and objects are still represented using basic SDL2 primitives. Visual assets and additional lighting abilities remain future development goals.
 
@@ -175,7 +181,6 @@ Introduced the first environmental puzzle, connecting the player, the room, and 
 
 The remaining work for Prototype 0.0.8 is described in the [Lantern Energy System](docs/design/lantern-energy.md) design document:
 
-- FL-03 — Integrate Energy with Lighting System: make the lantern's illumination intensity depend on its remaining energy
 - Energy HUD and low-energy warning
 - Recharge crystals
 - Level-specific initial energy and crystal placement
@@ -273,7 +278,7 @@ It also coordinates the systems and room objects:
 - Converts world positions to screen positions before querying the `LightingSystem`
 - Applies the room rule that unlocks the exit while the switch is active
 - Draws only the objects that receive enough light to be visible
-- Owns the `Lantern` and drains it every active frame
+- Owns the `Lantern`, drains it every active frame, and passes its light intensity to the `LightingSystem`
 - Toggles the pause state with `P` and skips gameplay updates while paused
 - Restarts the room after a confirmation, resetting the player, the lantern, the switch, and the exit in place
 
@@ -281,13 +286,17 @@ It also coordinates the systems and room objects:
 
 The `Lantern` class models the lantern's energy supply: maximum, initial, and current energy, continuous drain, partial recharges, reset, and the low-energy and depleted states.
 
-It only holds energy values. It does not depend on SDL, `Game`, the `LightingSystem`, or the `InteractionSystem`.
+It also converts its energy into a normalized light intensity, using a monotone cubic interpolation (PCHIP) of the conservative intensity curve.
+
+It only holds energy values and that intensity. It does not depend on SDL, `Game`, the `LightingSystem`, or the `InteractionSystem`.
 
 ### LightingSystem
 
 The `LightingSystem` is responsible for generating and rendering the radial darkness overlay.
 
-It also exposes an analytical light intensity query for screen positions. The query uses the same smooth falloff as the overlay and never samples the overlay texture.
+Its light source has an intensity multiplier between 0 and 1, which `Game` sets from the lantern every update. The multiplier scales the light everywhere without changing its radius.
+
+It also exposes an analytical light intensity query for screen positions. The query and the overlay share the same effective intensity calculation, so they always agree, and the query never samples the overlay texture.
 
 It does not depend on `Game`, the `InteractionSystem`, or the room objects.
 

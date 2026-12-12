@@ -133,8 +133,10 @@ class Game {
     /**
      * @brief Moves the lantern light to the player's current position.
      *
-     * Called right after the player moves, so every lighting query made
-     * afterwards (visibility, interaction) matches the current frame.
+     * Also passes the lantern's current intensity, so the light dims as
+     * its energy drains. Called right after the lantern and the player
+     * update, so every lighting query made afterwards (visibility,
+     * interaction) matches the current frame.
      */
     void updateLighting();
 

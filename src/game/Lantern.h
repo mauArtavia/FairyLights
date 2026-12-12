@@ -6,9 +6,10 @@
  * @brief Manages the energy supply of the player's lantern.
  *
  * The lantern holds a limited amount of energy that drains continuously
- * over time and can be partially or fully recovered. It only models the
- * energy values; it knows nothing about rendering, lighting, input or
- * the game loop.
+ * over time and can be partially or fully recovered. It models the
+ * energy values and how much light that energy provides, as a normalized
+ * intensity; it knows nothing about rendering, the lighting system, input
+ * or the game loop.
  *
  * The invariant 0 <= currentEnergy <= maxEnergy always holds.
  */
@@ -79,6 +80,25 @@ class Lantern {
      * @return true when 0 < energy <= LOW_ENERGY_THRESHOLD of the maximum.
      */
     bool isLowEnergy() const;
+
+    /**
+     * @brief Returns the light intensity the current energy provides.
+     *
+     * Maps getEnergyPercentage() through the energy-to-intensity curve,
+     * interpolated with a monotone piecewise cubic Hermite (PCHIP,
+     * Fritsch-Carlson) through these control points:
+     *
+     * | Energy | 0.00 | 0.05 | 0.10 | 0.25 | 0.50 | 0.75 | 1.00 |
+     * | ------ | ---- | ---- | ---- | ---- | ---- | ---- | ---- |
+     * | Light  | 0.00 | 0.20 | 0.35 | 0.65 | 0.90 | 0.97 | 1.00 |
+     *
+     * The curve passes through every control point, never decreases and
+     * never overshoots them. A depleted lantern returns exactly 0, a full
+     * one exactly 1, and an undefined (NaN) energy returns 0.
+     *
+     * @return Normalized intensity multiplier in [0, 1].
+     */
+    float getIntensity() const;
 
     /**
      * @brief Default maximum energy capacity, in units.

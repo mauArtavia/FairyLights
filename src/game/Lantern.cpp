@@ -1,8 +1,10 @@
 #include "Lantern.h"
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <cmath>
+#include <cstddef>
 #include <system_error>
 
 namespace {
@@ -64,6 +66,85 @@ double roundUpToTenth(double value) {
   }
   return std::ceil(tenths) / TENTHS_PER_UNIT;
 }
+
+/**
+ * @brief Number of control points of the energy-to-intensity curve.
+ */
+constexpr std::size_t CURVE_POINTS = 7;
+
+/**
+ * @brief Normalized energy of each control point, strictly increasing.
+ */
+constexpr std::array<float, CURVE_POINTS> CURVE_ENERGY = {
+    0.0f, 0.05f, 0.10f, 0.25f, 0.50f, 0.75f, 1.0f};
+
+/**
+ * @brief Light intensity of each control point, non-decreasing.
+ */
+constexpr std::array<float, CURVE_POINTS> CURVE_INTENSITY = {
+    0.0f, 0.20f, 0.35f, 0.65f, 0.90f, 0.97f, 1.0f};
+
+/**
+ * @brief Tangent at an end point of the curve.
+ *
+ * Uses the one-sided three-point estimate, then applies the
+ * Fritsch-Carlson corrections that keep the end segment monotone: a
+ * tangent pointing against the end segment becomes zero, and one that
+ * is too steep, next to a change of direction, is limited to three
+ * times the segment slope.
+ *
+ * @param h0 Width of the end segment.
+ * @param h1 Width of the segment next to it.
+ * @param d0 Slope of the end segment.
+ * @param d1 Slope of the segment next to it.
+ */
+double endTangent(double h0, double h1, double d0, double d1) {
+  const double tangent = ((2.0 * h0 + h1) * d0 - h0 * d1) / (h0 + h1);
+  if (tangent * d0 <= 0.0) return 0.0;
+  if (d0 * d1 < 0.0 && std::fabs(tangent) > 3.0 * std::fabs(d0)) {
+    return 3.0 * d0;
+  }
+  return tangent;
+}
+
+/**
+ * @brief Computes the PCHIP tangent at every control point.
+ *
+ * Inner tangents are the weighted harmonic mean of the slopes of the two
+ * neighbouring segments (Fritsch-Carlson), or zero when the curve is
+ * flat or changes direction there. The harmonic mean never exceeds three
+ * times the smaller slope, which keeps every segment monotone and free
+ * of overshoot.
+ */
+std::array<double, CURVE_POINTS> computeCurveTangents() {
+  constexpr std::size_t SEGMENTS = CURVE_POINTS - 1;
+
+  std::array<double, SEGMENTS> width{};
+  std::array<double, SEGMENTS> slope{};
+  for (std::size_t k = 0; k < SEGMENTS; ++k) {
+    width[k] = static_cast<double>(CURVE_ENERGY[k + 1]) - CURVE_ENERGY[k];
+    slope[k] =
+        (static_cast<double>(CURVE_INTENSITY[k + 1]) - CURVE_INTENSITY[k]) /
+        width[k];
+  }
+
+  std::array<double, CURVE_POINTS> tangent{};
+  for (std::size_t k = 1; k < SEGMENTS; ++k) {
+    if (slope[k - 1] * slope[k] <= 0.0) {
+      tangent[k] = 0.0;
+      continue;
+    }
+    const double w1 = 2.0 * width[k] + width[k - 1];
+    const double w2 = width[k] + 2.0 * width[k - 1];
+    tangent[k] = (w1 + w2) / (w1 / slope[k - 1] + w2 / slope[k]);
+  }
+
+  tangent[0] = endTangent(width[0], width[1], slope[0], slope[1]);
+  tangent[SEGMENTS] = endTangent(width[SEGMENTS - 1], width[SEGMENTS - 2],
+                                 slope[SEGMENTS - 1], slope[SEGMENTS - 2]);
+
+  return tangent;
+}
 } // namespace
 
 Lantern::Lantern()
@@ -116,4 +197,35 @@ bool Lantern::isDepleted() const {
 
 bool Lantern::isLowEnergy() const {
   return !isDepleted() && getEnergyPercentage() <= LOW_ENERGY_THRESHOLD;
+}
+
+float Lantern::getIntensity() const {
+  const float energy = getEnergyPercentage();
+
+  // The end points are returned exactly. A NaN energy fails every
+  // comparison, so it falls into the first case.
+  if (!(energy > 0.0f)) return 0.0f;
+  if (energy >= 1.0f) return 1.0f;
+
+  static const std::array<double, CURVE_POINTS> tangent =
+      computeCurveTangents();
+
+  // Segment k holds CURVE_ENERGY[k] <= energy < CURVE_ENERGY[k + 1].
+  std::size_t k = 0;
+  while (k + 2 < CURVE_POINTS && energy >= CURVE_ENERGY[k + 1]) ++k;
+
+  const double x0 = CURVE_ENERGY[k];
+  const double width = static_cast<double>(CURVE_ENERGY[k + 1]) - x0;
+  const double t = (energy - x0) / width;
+  const double t2 = t * t;
+  const double t3 = t2 * t;
+
+  // Cubic Hermite basis. At t = 0 only the first term remains, so a
+  // control point returns its intensity exactly.
+  const double value = (2.0 * t3 - 3.0 * t2 + 1.0) * CURVE_INTENSITY[k] +
+                       (t3 - 2.0 * t2 + t) * width * tangent[k] +
+                       (-2.0 * t3 + 3.0 * t2) * CURVE_INTENSITY[k + 1] +
+                       (t3 - t2) * width * tangent[k + 1];
+
+  return static_cast<float>(std::clamp(value, 0.0, 1.0));
 }

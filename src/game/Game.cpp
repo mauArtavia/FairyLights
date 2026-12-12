@@ -241,14 +241,16 @@ void Game::updatePlayer() {
 
 void Game::updateLighting() {
   /*
-   * The lantern is held slightly above the player's feet.
+   * The lantern is held slightly above the player's feet, and its light
+   * dims with its remaining energy.
    */
   constexpr float LANTERN_HEIGHT = 12.0f;
 
   const Vector2 lightPosition =
       worldToScreen(playerPosition.x, playerPosition.y);
 
-  lightingSystem.update(lightPosition.x, lightPosition.y - LANTERN_HEIGHT);
+  lightingSystem.update(lightPosition.x, lightPosition.y - LANTERN_HEIGHT,
+                        lantern.getIntensity());
 }
 
 float Game::getLightIntensityAt(const Vector2& worldPosition) const {

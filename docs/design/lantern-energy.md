@@ -456,10 +456,8 @@ The rounding applies only to recharges. Continuous consumption is not rounded.
 
 ### 12.4 Reserved for FL-03 and Later
 
-The following approved rules are not implemented yet:
+The following approved rules are not implemented yet. The energy-dependent illumination originally listed here was delivered by FL-03 (see Section 14).
 
-- Energy-dependent illumination intensity and the conservative intensity curve (Section 4.1). The lantern light currently keeps its full intensity at any energy level.
-- Shared effective intensity for rendered lighting and analytical queries (Section 4.2), and the loss of functional illumination on depletion (Section 3.3).
 - Residual player glow (Section 4.3).
 - HUD and low-energy warning (Section 5).
 - Recharge crystals, their collection rules and visual behavior (Sections 6 and 7). `Lantern::recharge()` exists, but nothing in the game calls it yet.
@@ -498,12 +496,65 @@ The lighting is updated as part of the restart, so the first frame afterwards al
 - Recharge crystals do not exist yet. When they are added, the restart must also restore them (Sections 6 and 7).
 - Level-specific initial energy (Sections 2.2 and 8) is still not implemented; the restart restores the lantern's default initial energy.
 
+## 14. Implementation Status — FL-03
+
+This section records what FL-03 — Integrate Energy with Lighting System delivered. It implements Sections 4, 4.1 and 4.2, and the loss of functional illumination on depletion from Section 3.3.
+
+### 14.1 Energy-to-Intensity Curve
+
+`Lantern::getIntensity()` converts the normalized energy into a light intensity multiplier in `[0, 1]`, using the control points of Sections 4.1 and 9.1.
+
+Intermediate values are interpolated with a monotone piecewise cubic Hermite interpolation (PCHIP, Fritsch–Carlson):
+
+- Inner tangents are the weighted harmonic mean of the slopes of the neighbouring segments.
+- End tangents use the one-sided three-point estimate with the Fritsch–Carlson corrections, so the end segments stay monotone.
+- The curve passes exactly through every control point, never decreases, never overshoots the control points, and has no slope jumps at them.
+- A depleted lantern returns exactly 0 and a full lantern exactly 1. An undefined energy value is treated as 0.
+
+| Remaining Energy | Intensity |
+| ---------------: | --------: |
+|             100% |    1.0000 |
+|              90% |    0.9920 |
+|              60% |    0.9364 |
+|              35% |    0.7769 |
+|              20% |    0.5693 |
+|              15% |    0.4677 |
+|             7.5% |    0.2809 |
+|               1% |    0.0441 |
+
+The control points are constants in `Lantern.cpp` and the tangents are derived from them, so the curve remains easy to adjust during playtesting.
+
+### 14.2 Effective Intensity
+
+`Game` passes the lantern's intensity to `LightingSystem::update()` every active frame, after the lantern drains, together with the light position. The lighting system does not know about energy or the lantern: it only limits the multiplier to `[0, 1]`, treating an undefined value as 0.
+
+The effective intensity at a position is the source intensity multiplied by the existing spatial falloff. A single function computes it, and both the darkness overlay and the analytical queries use it:
+
+- The overlay alpha at each pixel is `(1 − effective intensity) × 220`.
+- Object visibility and interaction requirements are checked against the same effective intensity.
+
+The light radius (160 pixels), the spatial falloff, the maximum darkness alpha (220) and the visibility and interaction thresholds are unchanged. At full energy the overlay matches the previous one, apart from at most one alpha step of rounding on isolated pixels.
+
+When the lantern is depleted, the effective intensity is exactly 0 everywhere and the overlay is a uniform darkness of alpha 220. The player is still drawn above the overlay, can keep moving, and can use the exit, which requires no light. The switch can neither be seen nor used.
+
+The lighting is updated at startup, every active frame, and on a room restart, so it always reflects the current energy. While paused or while the restart confirmation is open, the intensity does not change.
+
+### 14.3 Gameplay Note
+
+From the player's starting position, the switch can be used while the lantern has more than about 7.6% energy and seen while it has more than about 4.2%. Without recharge crystals, a lantern that runs low before the switch is activated leaves the room unsolvable; the room restart from FL-08 is the recovery path until crystals exist, which keeps the Section 3.3 rule that depletion must never permanently block the player.
+
+### 14.4 Not Covered
+
+- Residual player glow (Section 4.3).
+- HUD and low-energy warning (Section 5).
+- Recharge crystals and their light (Sections 6 and 7).
+
 ---
 
 **Document Status:** Approved for Prototype 0.0.8 implementation planning.  
-**Next Milestones:** FL-03 — Integrate Energy with Lighting System.
+**Next Milestones:** Energy HUD and low-energy warning, and recharge crystals.
 
-**Implementation Status:** FL-02 — Implement Lantern Energy System implemented (see Section 12). FL-08 — Implement Room Restart implemented (see Section 13).
+**Implementation Status:** FL-02 — Implement Lantern Energy System implemented (see Section 12). FL-08 — Implement Room Restart implemented (see Section 13). FL-03 — Integrate Energy with Lighting System implemented (see Section 14).
 
 ---
 

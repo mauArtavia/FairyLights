@@ -54,9 +54,15 @@ void LightingSystem::shutdown() {
   height = 0;
 }
 
-void LightingSystem::update(float x, float y) {
+void LightingSystem::update(float x, float y, float intensity) {
   lightX = x;
   lightY = y;
+
+  /*
+   * NaN fails the comparison, so it becomes 0 like any non-positive
+   * value.
+   */
+  sourceIntensity = intensity > 0.0f ? std::min(intensity, 1.0f) : 0.0f;
 
   generateOverlay();
 }
@@ -71,9 +77,12 @@ float LightingSystem::computeFalloff(float dx, float dy) {
   return t * t * (3.0f - 2.0f * t);
 }
 
+float LightingSystem::computeIntensity(float dx, float dy) const {
+  return sourceIntensity * (1.0f - computeFalloff(dx, dy));
+}
+
 float LightingSystem::getLightIntensity(const Vector2& screenPosition) const {
-  return 1.0f -
-         computeFalloff(screenPosition.x - lightX, screenPosition.y - lightY);
+  return computeIntensity(screenPosition.x - lightX, screenPosition.y - lightY);
 }
 
 void LightingSystem::generateOverlay() {
@@ -82,9 +91,10 @@ void LightingSystem::generateOverlay() {
       const float dx = static_cast<float>(x) - lightX;
       const float dy = static_cast<float>(y) - lightY;
 
-      const float falloff = computeFalloff(dx, dy);
+      const float intensity = computeIntensity(dx, dy);
 
-      const Uint8 alpha = static_cast<Uint8>(falloff * MAX_DARKNESS_ALPHA);
+      const Uint8 alpha =
+          static_cast<Uint8>((1.0f - intensity) * MAX_DARKNESS_ALPHA);
 
       pixels[static_cast<std::size_t>(y) * width + x] =
           SDL_MapRGBA(pixelFormat, 0, 0, 0, alpha);
