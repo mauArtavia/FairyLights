@@ -28,6 +28,8 @@ The main goal is to explore whether a simple gameplay concept based on limited v
 
 FL-02 — Implement Lantern Energy System is implemented. The lantern now has a limited energy supply that drains during active gameplay, and the game can be paused.
 
+FL-08 — Implement Room Restart is implemented. The player can restart the room after an explicit confirmation, restoring its initial state.
+
 The project currently provides:
 
 - C++17 project configuration
@@ -70,6 +72,7 @@ The project currently provides:
 - Depleted state at zero energy
 - Energy reset to its initial value
 - Pause and resume using the `P` key
+- Full room restart using the `R` key, confirmed with `Enter` or cancelled with `Esc`
 
 The current prototype renders an `8 × 6` isometric room using `64 × 32` tiles.
 
@@ -82,6 +85,8 @@ Objects are only visible when the light intensity at their position meets their 
 The lantern drains energy every frame while the game is active, whether or not the player moves. A fully charged lantern takes about 500 seconds (8 minutes and 20 seconds) to deplete. Recharges recover a fraction of the missing energy rather than of the maximum capacity, and never exceed the maximum.
 
 Pressing `P` pauses or resumes the game. While paused, energy drain, player movement, interactions, mechanisms, and timers stop, while rendering and event processing continue, so the window can still be closed. Time spent paused is never drained when the game resumes.
+
+Pressing `R` opens a restart confirmation, shown in the window title, even while the game is paused. While it is open, gameplay and energy drain stop and only `Enter` and `Esc` are handled. `Enter` restores the player's starting position, the lantern's initial energy, the switch, the exit, and the locked-exit feedback, and leaves the game unpaused. `Esc` closes the confirmation without changing anything, keeping the previous pause state.
 
 At this stage, lantern energy does not yet affect the visible lighting or object visibility: the light keeps its full intensity at any energy level. There is no HUD to display the energy and no recharge crystals yet, so energy is not visible in game and cannot be recovered during play.
 
@@ -221,11 +226,14 @@ cmake --build build
 
 ### Controls
 
-| Key             | Action         |
-| --------------- | -------------- |
-| `W` `A` `S` `D` | Move           |
-| `E`             | Interact       |
-| `P`             | Pause / resume |
+| Key             | Action                                  |
+| --------------- | --------------------------------------- |
+| `W` `A` `S` `D` | Move                                    |
+| `E`             | Interact                                |
+| `P`             | Pause / resume                          |
+| `R`             | Restart the room (asks to confirm)      |
+| `Enter`         | Confirm the restart                     |
+| `Esc`           | Cancel the restart                      |
 
 ## Continuous Integration
 
@@ -267,6 +275,7 @@ It also coordinates the systems and room objects:
 - Draws only the objects that receive enough light to be visible
 - Owns the `Lantern` and drains it every active frame
 - Toggles the pause state with `P` and skips gameplay updates while paused
+- Restarts the room after a confirmation, resetting the player, the lantern, the switch, and the exit in place
 
 ### Lantern
 
@@ -300,13 +309,13 @@ Each object can declare two independent light requirements: one to be visible an
 
 `Switch` is a reversible switch that toggles between `Inactive` and `Active` on each interaction.
 
-It requires light to be visible and a higher light level to be used. Its state is preserved while it is hidden in the dark.
+It requires light to be visible and a higher light level to be used. Its state is preserved while it is hidden in the dark. `reset()` returns it to `Inactive` when the room restarts.
 
 ### Exit
 
 `Exit` has `Locked` and `Unlocked` states. Interacting with an unlocked exit lets the player escape, while interacting with a locked exit only produces feedback. The exit can be interacted with regardless of its visibility, including in complete darkness.
 
-It requires light to be visible, but it can be used even in darkness.
+It requires light to be visible, but it can be used even in darkness. `reset()` locks it again and clears its escape and locked-attempt flags when the room restarts.
 
 `Switch` and `Exit` do not know about each other. The relationship between them is defined only by `Game`.
 

@@ -39,6 +39,12 @@ bool Exit::consumeLockedAttempt() {
   return pending;
 }
 
+void Exit::reset() {
+  state = ExitState::Locked;
+  escaped = false;
+  lockedAttemptPending = false;
+}
+
 float Exit::getMinVisibleIntensity() const {
   return MIN_VISIBLE_INTENSITY;
 }

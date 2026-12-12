@@ -77,6 +77,14 @@ class Exit : public InteractiveObject {
     bool consumeLockedAttempt();
 
     /**
+     * @brief Restores the initial state set by the constructor.
+     *
+     * The exit becomes Locked, the player is no longer marked as
+     * escaped and any pending locked attempt is discarded.
+     */
+    void reset();
+
+    /**
      * @brief Requires the standard light level to be visible.
      */
     float getMinVisibleIntensity() const override;

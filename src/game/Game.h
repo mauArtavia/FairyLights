@@ -57,14 +57,21 @@ class Game {
   private:
     /**
      * @brief Processes pending SDL events.
+     *
+     * Once a restart confirmation is confirmed or cancelled, the remaining
+     * key events of the same call are ignored; SDL_QUIT is still handled.
+     *
+     * @return true if a restart confirmation was confirmed or cancelled
+     * while processing the events, false otherwise.
      */
-    void processEvents();
+    bool processEvents();
 
     /**
      * @brief Updates the gameplay state for the current frame.
      *
      * Drains the lantern and updates the player, lighting, mechanisms
-     * and exit. It is skipped entirely while the game is paused.
+     * and exit. It is skipped entirely while the game is paused or the
+     * restart confirmation is open.
      */
     void update();
 
@@ -165,6 +172,26 @@ class Game {
     void checkExit();
 
     /**
+     * @brief Restores the room to its initial state.
+     *
+     * Restores the player position, the lantern energy, the switch, the
+     * exit, the locked-exit feedback and the pause state, then updates
+     * the lighting so the next frame already reflects them. The room
+     * objects are reset in place, so the pointers to them stay valid.
+     */
+    void restartRoom();
+
+    /**
+     * @brief Opens or closes the restart confirmation.
+     *
+     * While it is open, the window title shows the confirmation prompt;
+     * closing it restores the regular title.
+     *
+     * @param open true to open the confirmation, false to close it.
+     */
+    void setRestartConfirmationOpen(bool open);
+
+    /**
      * @brief Indicates whether the game loop should continue running.
      */
     bool running;
@@ -176,6 +203,15 @@ class Game {
      * rendered, but gameplay updates and interactions are skipped.
      */
     bool paused = false;
+
+    /**
+     * @brief Indicates whether the restart confirmation is open.
+     *
+     * While open, only Enter (confirm) and Esc (cancel) are handled and
+     * gameplay updates are skipped. It is independent of paused, so
+     * cancelling keeps the pause state from before it was opened.
+     */
+    bool restartConfirmationOpen = false;
 
     /**
      * @brief Main application window.
@@ -225,6 +261,17 @@ class Game {
      * @brief Remaining time of the locked-exit feedback, in seconds.
      */
     float lockedFeedbackTimer = 0.0f;
+
+    /**
+     * @brief Regular title of the game window.
+     */
+    static constexpr const char* WINDOW_TITLE = "Fairy Lights";
+
+    /**
+     * @brief Window title shown while the restart confirmation is open.
+     */
+    static constexpr const char* RESTART_CONFIRMATION_TITLE =
+        "Restart room? Enter: confirm | Esc: cancel";
 
     /**
      * @brief Width of an isometric tile in the screen pixels.

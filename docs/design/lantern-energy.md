@@ -401,7 +401,7 @@ FL-02 addresses the following approved rules:
 | Recovery allowed while `currentEnergy < maxEnergy` (strict)        | 6.4     |
 | Global maximum energy, consumption rate and low-energy threshold   | 8, 9    |
 
-The Section 2.2 rule that initial energy is restored when a level restarts is only partially covered. `Lantern::reset()` is implemented and restores the initial energy, but the game has no level restart yet, so nothing calls it (see Section 12.4).
+The Section 2.2 rule that initial energy is restored when a level restarts was only partially covered by FL-02: `Lantern::reset()` restored the initial energy, but the game had no level restart. FL-08 completes it by calling `reset()` from the room restart (see Section 13).
 
 ### 12.2 Implemented Behavior
 
@@ -464,15 +464,46 @@ The following approved rules are not implemented yet:
 - HUD and low-energy warning (Section 5).
 - Recharge crystals, their collection rules and visual behavior (Sections 6 and 7). `Lantern::recharge()` exists, but nothing in the game calls it yet.
 - Level-specific initial energy and crystal placement (Sections 2.2 and 8). The lantern currently always starts with the default initial energy.
-- Restoring initial energy when a level restarts (Section 2.2). `Lantern::reset()` exists, but the game has no level restart yet.
-- Main menu, loading screen and inventory states (Section 3.2). Only active gameplay and the minimal pause exist.
+- Main menu, loading screen and inventory states (Section 3.2). Only active gameplay, the minimal pause and the restart confirmation exist.
+
+## 13. Implementation Status — FL-08
+
+This section records what FL-08 — Implement Room Restart delivered. It completes the Section 2.2 rule that initial energy is restored when a level restarts. Since the prototype has a single room, restarting the level means restarting that room.
+
+### 13.1 Implemented Behavior
+
+- `R` opens a restart confirmation. The window title shows `Restart room? Enter: confirm | Esc: cancel` while it is open, and returns to `Fairy Lights` when it closes.
+- The confirmation can be opened while the game is paused.
+- While it is open, only `Enter` and `Esc` are handled. Movement, interactions and the pause toggle are ignored, and gameplay updates, including energy consumption, are skipped, as Section 3.2 requires for non-gameplay states. Closing the window still works.
+- `Enter` restarts the room and leaves the game unpaused. `Esc` closes the confirmation without changing any gameplay state, keeping the pause state from before it was opened.
+- Repeated key events from held keys are ignored, as with `P` and `E`.
+- Delta time keeps being measured while the confirmation is open, so closing it never drains the time spent in it.
+- The frame in which the confirmation is confirmed or cancelled runs no gameplay update. A restart is never followed by energy consumption or movement in that same frame, and cancelling never changes gameplay state. Any other key pressed in that same frame after `Enter` or `Esc` is ignored, so it cannot pause, interact or reopen the confirmation; closing the window still works. Gameplay resumes on the next frame.
+
+The restart restores, in place:
+
+| State                     | Restored To                                       |
+| ------------------------- | ------------------------------------------------- |
+| Player position           | Starting position of the room                     |
+| Lantern energy            | Initial energy, through `Lantern::reset()`        |
+| Switch                    | `Inactive`, through `Switch::reset()`             |
+| Exit                      | `Locked`, not escaped, no pending locked attempt  |
+| Locked-exit feedback      | Cleared                                           |
+| Pause                     | Not paused                                        |
+
+The lighting is updated as part of the restart, so the first frame afterwards already shows the light at the starting position. The room objects stay registered in the `InteractionSystem`, so `Game`'s pointers to them remain valid.
+
+### 13.2 Not Covered
+
+- Recharge crystals do not exist yet. When they are added, the restart must also restore them (Sections 6 and 7).
+- Level-specific initial energy (Sections 2.2 and 8) is still not implemented; the restart restores the lantern's default initial energy.
 
 ---
 
 **Document Status:** Approved for Prototype 0.0.8 implementation planning.  
 **Next Milestones:** FL-03 — Integrate Energy with Lighting System.
 
-**Implementation Status:** FL-02 — Implement Lantern Energy System implemented (see Section 12).
+**Implementation Status:** FL-02 — Implement Lantern Energy System implemented (see Section 12). FL-08 — Implement Room Restart implemented (see Section 13).
 
 ---
 

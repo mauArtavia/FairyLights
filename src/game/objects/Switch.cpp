@@ -20,6 +20,10 @@ SwitchState Switch::getState() const {
   return state;
 }
 
+void Switch::reset() {
+  state = SwitchState::Inactive;
+}
+
 float Switch::getMinVisibleIntensity() const {
   return MIN_VISIBLE_INTENSITY;
 }

@@ -50,6 +50,11 @@ class Switch : public InteractiveObject {
     SwitchState getState() const;
 
     /**
+     * @brief Restores the initial state set by the constructor: Inactive.
+     */
+    void reset();
+
+    /**
      * @brief Requires the standard light level to be visible.
      */
     float getMinVisibleIntensity() const override;

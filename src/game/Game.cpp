@@ -47,7 +47,7 @@ bool Game::initialize() {
   /*
    * Create the main application window.
    */
-  window = SDL_CreateWindow("Fairy Lights", SDL_WINDOWPOS_CENTERED,
+  window = SDL_CreateWindow(WINDOW_TITLE, SDL_WINDOWPOS_CENTERED,
                             SDL_WINDOWPOS_CENTERED, 800, 600, SDL_WINDOW_SHOWN);
 
   if (window == nullptr) {
@@ -113,13 +113,20 @@ int Game::run() {
 
     previousTime = currentTime;
 
-    processEvents();
+    const bool restartConfirmationResolved = processEvents();
 
     /*
-     * deltaTime is still measured every frame while paused, so the first
-     * frame after resuming only covers that frame, not the whole pause.
+     * deltaTime is still measured every frame while paused or while the
+     * restart confirmation is open, so the first frame after resuming
+     * only covers that frame, not the whole wait.
+     *
+     * The frame that confirms or cancels a restart skips update() too, so
+     * a restart is never followed by drain or movement in the same frame
+     * and a cancel never changes gameplay.
      */
-    if (!paused) { update(); }
+    if (!paused && !restartConfirmationOpen && !restartConfirmationResolved) {
+      update();
+    }
 
     render();
   }
@@ -127,28 +134,57 @@ int Game::run() {
   return 0;
 }
 
-void Game::processEvents() {
+bool Game::processEvents() {
+  bool restartConfirmationResolved = false;
+
   SDL_Event event;
 
   while (SDL_PollEvent(&event)) {
     if (event.type == SDL_QUIT) { running = false; }
 
     /*
-     * Pause and interaction are single-press actions: held keys generate
-     * repeated SDL_KEYDOWN events with a non-zero repeat flag, which are
-     * ignored.
+     * Pause, interaction and restart are single-press actions: held keys
+     * generate repeated SDL_KEYDOWN events with a non-zero repeat flag,
+     * which are ignored.
+     *
+     * Once a restart confirmation is confirmed or cancelled, the remaining
+     * key events of this frame are ignored, so they cannot pause, interact
+     * or reopen the confirmation right after it. SDL_QUIT is still handled.
      */
-    if (event.type == SDL_KEYDOWN && event.key.repeat == 0) {
-      if (event.key.keysym.scancode == SDL_SCANCODE_P) { paused = !paused; }
+    if (!restartConfirmationResolved && event.type == SDL_KEYDOWN &&
+        event.key.repeat == 0) {
+      const SDL_Scancode key = event.key.keysym.scancode;
 
-      if (!paused && event.key.keysym.scancode == SDL_SCANCODE_E) {
-        interactionSystem.tryInteract(
-            playerPosition, [this](const Vector2& worldPosition) {
-              return getLightIntensityAt(worldPosition);
-            });
+      /*
+       * While the restart confirmation is open, only Enter and Esc are
+       * handled. Restarting always leaves the game unpaused; cancelling
+       * keeps the previous pause state.
+       */
+      if (restartConfirmationOpen) {
+        if (key == SDL_SCANCODE_RETURN || key == SDL_SCANCODE_KP_ENTER) {
+          restartRoom();
+          setRestartConfirmationOpen(false);
+          restartConfirmationResolved = true;
+        } else if (key == SDL_SCANCODE_ESCAPE) {
+          setRestartConfirmationOpen(false);
+          restartConfirmationResolved = true;
+        }
+      } else {
+        if (key == SDL_SCANCODE_R) { setRestartConfirmationOpen(true); }
+
+        if (key == SDL_SCANCODE_P) { paused = !paused; }
+
+        if (!paused && key == SDL_SCANCODE_E) {
+          interactionSystem.tryInteract(
+              playerPosition, [this](const Vector2& worldPosition) {
+                return getLightIntensityAt(worldPosition);
+              });
+        }
       }
     }
   }
+
+  return restartConfirmationResolved;
 }
 
 void Game::update() {
@@ -248,6 +284,34 @@ void Game::checkExit() {
     std::cout << "You escaped the room!" << std::endl;
 
     running = false;
+  }
+}
+
+void Game::restartRoom() {
+  playerPosition = Vector2{PLAYER_START_X, PLAYER_START_Y};
+
+  lantern.reset();
+
+  if (roomSwitch != nullptr) { roomSwitch->reset(); }
+
+  if (roomExit != nullptr) { roomExit->reset(); }
+
+  lockedFeedbackTimer = 0.0f;
+  paused = false;
+
+  /*
+   * Move the light right away, so the next rendered frame and any
+   * lighting query already use the initial position.
+   */
+  updateLighting();
+}
+
+void Game::setRestartConfirmationOpen(bool open) {
+  restartConfirmationOpen = open;
+
+  if (window != nullptr) {
+    SDL_SetWindowTitle(window,
+                       open ? RESTART_CONFIRMATION_TITLE : WINDOW_TITLE);
   }
 }
 
