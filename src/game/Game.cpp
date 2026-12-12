@@ -21,6 +21,11 @@ Game::Game()
       std::make_unique<Exit>(Vector2{EXIT_OBJECT_X, EXIT_OBJECT_Y});
   roomExit = exitObject.get();
   interactionSystem.addObject(std::move(exitObject));
+
+  auto crystalObject = std::make_unique<RechargeCrystal>(
+      Vector2{CRYSTAL_X, CRYSTAL_Y}, CrystalType::Blue);
+  crystals.push_back(crystalObject.get());
+  interactionSystem.addObject(std::move(crystalObject));
 }
 
 Game::~Game() {
@@ -175,10 +180,24 @@ bool Game::processEvents() {
         if (key == SDL_SCANCODE_P) { paused = !paused; }
 
         if (!paused && key == SDL_SCANCODE_E) {
+          /*
+           * Crystals only accept interaction while the lantern is missing
+           * energy, so a full lantern never consumes one and never lets
+           * it block another object.
+           */
+          const bool rechargeNeeded =
+              lantern.getCurrentEnergy() < lantern.getMaxEnergy();
+
+          for (RechargeCrystal* crystal : crystals) {
+            crystal->setRechargeNeeded(rechargeNeeded);
+          }
+
           interactionSystem.tryInteract(
               playerPosition, [this](const Vector2& worldPosition) {
                 return getLightIntensityAt(worldPosition);
               });
+
+          collectCrystals();
         }
       }
     }
@@ -289,6 +308,19 @@ void Game::checkExit() {
   }
 }
 
+void Game::collectCrystals() {
+  bool recharged = false;
+
+  for (RechargeCrystal* crystal : crystals) {
+    if (crystal->consumeCollection()) {
+      lantern.recharge(crystal->getRecoveryFraction());
+      recharged = true;
+    }
+  }
+
+  if (recharged) { updateLighting(); }
+}
+
 void Game::restartRoom() {
   playerPosition = Vector2{PLAYER_START_X, PLAYER_START_Y};
 
@@ -297,6 +329,8 @@ void Game::restartRoom() {
   if (roomSwitch != nullptr) { roomSwitch->reset(); }
 
   if (roomExit != nullptr) { roomExit->reset(); }
+
+  for (RechargeCrystal* crystal : crystals) { crystal->reset(); }
 
   lockedFeedbackTimer = 0.0f;
   paused = false;
@@ -344,6 +378,12 @@ void Game::render() {
    * Apply the darkness overlay over the rendered world.
    */
   lightingSystem.render();
+
+  /*
+   * Crystals are drawn above the overlay so they stay recognizable in
+   * the dark, including when the lantern is depleted.
+   */
+  drawCrystals();
 
   /*
    * Draw the player above the lighting overlay.
@@ -588,4 +628,51 @@ void Game::drawExit() {
     SDL_RenderDrawLine(renderer, points[1].x, points[1].y, points[3].x,
                        points[3].y);
   }
+}
+
+void Game::drawCrystals() {
+  /*
+   * Each crystal is temporarily represented by a filled upright diamond
+   * standing on its floor position.
+   */
+  constexpr int HALF_WIDTH = 6;
+  constexpr int HALF_HEIGHT = 10;
+
+  for (const RechargeCrystal* crystal : crystals) {
+    if (!crystal->isAvailable()) { continue; }
+
+    const Vector2 position = crystal->getPosition();
+    const Vector2 screenPosition = worldToScreen(position.x, position.y);
+
+    const int centerX = static_cast<int>(screenPosition.x);
+    const int centerY = static_cast<int>(screenPosition.y) - HALF_HEIGHT;
+
+    const SDL_Color color = getCrystalColor(crystal->getType());
+    SDL_SetRenderDrawColor(renderer, color.r, color.g, color.b, color.a);
+
+    for (int dy = -HALF_HEIGHT; dy <= HALF_HEIGHT; ++dy) {
+      const int halfRow =
+          HALF_WIDTH * (HALF_HEIGHT - std::abs(dy)) / HALF_HEIGHT;
+
+      SDL_RenderDrawLine(renderer, centerX - halfRow, centerY + dy,
+                         centerX + halfRow, centerY + dy);
+    }
+  }
+}
+
+SDL_Color Game::getCrystalColor(CrystalType type) {
+  switch (type) {
+  case CrystalType::Green:
+    return SDL_Color{80, 220, 120, 255};
+  case CrystalType::Blue:
+    return SDL_Color{80, 150, 255, 255};
+  case CrystalType::Yellow:
+    return SDL_Color{255, 220, 70, 255};
+  case CrystalType::Red:
+    return SDL_Color{240, 70, 70, 255};
+  case CrystalType::Purple:
+    return SDL_Color{180, 90, 240, 255};
+  }
+
+  return SDL_Color{255, 255, 255, 255};
 }

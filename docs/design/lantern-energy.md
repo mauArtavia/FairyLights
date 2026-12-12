@@ -460,7 +460,7 @@ The following approved rules are not implemented yet. The energy-dependent illum
 
 - Residual player glow (Section 4.3).
 - HUD and low-energy warning (Section 5).
-- Recharge crystals, their collection rules and visual behavior (Sections 6 and 7). `Lantern::recharge()` exists, but nothing in the game calls it yet.
+- Recharge crystal visual behavior (Section 7). Crystals and their collection rules (Section 6) were delivered by FL-04 (see Section 15).
 - Level-specific initial energy and crystal placement (Sections 2.2 and 8). The lantern currently always starts with the default initial energy.
 - Main menu, loading screen and inventory states (Section 3.2). Only active gameplay, the minimal pause and the restart confirmation exist.
 
@@ -493,7 +493,7 @@ The lighting is updated as part of the restart, so the first frame afterwards al
 
 ### 13.2 Not Covered
 
-- Recharge crystals do not exist yet. When they are added, the restart must also restore them (Sections 6 and 7).
+- Recharge crystals did not exist yet when FL-08 was delivered. FL-04 added them to the restart (see Section 15).
 - Level-specific initial energy (Sections 2.2 and 8) is still not implemented; the restart restores the lantern's default initial energy.
 
 ## 14. Implementation Status — FL-03
@@ -541,20 +541,60 @@ The lighting is updated at startup, every active frame, and on a room restart, s
 
 ### 14.3 Gameplay Note
 
-From the player's starting position, the switch can be used while the lantern has more than about 7.6% energy and seen while it has more than about 4.2%. Without recharge crystals, a lantern that runs low before the switch is activated leaves the room unsolvable; the room restart from FL-08 is the recovery path until crystals exist, which keeps the Section 3.3 rule that depletion must never permanently block the player.
+From the player's starting position, the switch can be used while the lantern has more than about 7.6% energy and seen while it has more than about 4.2%. When FL-03 was delivered there were no recharge crystals, so a lantern that ran low before the switch was activated left the room unsolvable, and the room restart from FL-08 was the only recovery path. FL-04 adds a recharge crystal to the room (see Section 15).
 
 ### 14.4 Not Covered
 
 - Residual player glow (Section 4.3).
 - HUD and low-energy warning (Section 5).
-- Recharge crystals and their light (Sections 6 and 7).
+- Recharge crystal emission and halo (Section 7). Crystals themselves were delivered by FL-04 (see Section 15).
+
+## 15. Implementation Status — FL-04
+
+This section records what FL-04 — Implement Recharge Crystals delivered. It implements Section 6 and reuses the `InteractiveObject` abstraction, as Section 11 recommends.
+
+### 15.1 Implemented Behavior
+
+`RechargeCrystal` (`src/game/objects/RechargeCrystal.h`, `src/game/objects/RechargeCrystal.cpp`) implements the five crystal types of Section 6.1:
+
+| Type     | Recovery of Missing Energy |
+| -------- | -------------------------: |
+| `Green`  |                        10% |
+| `Blue`   |                        25% |
+| `Yellow` |                        50% |
+| `Red`    |                        75% |
+| `Purple` |                       100% |
+
+- The player collects a crystal by pressing `E` within interaction range. It never recharges the lantern automatically.
+- The recovery uses `Lantern::recharge()`, so it follows the formula of Section 6.2 and the rounding of Section 12.3, and never exceeds the maximum energy. The examples of Section 6.3 are reproduced exactly.
+- A crystal can be collected only while `currentEnergy < maxEnergy`, a strict condition (Section 6.4). With a full lantern it is not consumed, its availability does not change, and it does not prevent the player from using a nearby object.
+- It can be collected when energy is zero, and its collection does not depend on the light it receives.
+- Each crystal can be collected once. After collection it disappears.
+- The lighting is updated as soon as the lantern is recharged.
+- While the game is paused or the restart confirmation is open, crystals cannot be collected.
+- A room restart makes every crystal available again.
+
+The crystal does not depend on SDL, `Game`, `Lantern` or `LightingSystem`. `Game` reports whether the lantern is missing energy before each interaction, and applies the recharge when the crystal reports its collection.
+
+### 15.2 Room Configuration
+
+The current room contains one `Blue` crystal at world position `(1.5, 1.5)`, away from the player's starting position, the switch and the exit.
+
+### 15.3 Temporary Representation
+
+Until Section 7 is implemented, a crystal is drawn as a simple diamond in its color, above the darkness overlay, so it stays visible even when the lantern is depleted. It has no emission, halo or dynamic brightness, and it does not illuminate anything or contribute to functional lighting.
+
+### 15.4 Not Covered
+
+- Crystal self-emission, halo, dynamic brightness and camera-based visibility (Section 7).
+- Level-specific crystal placement and color (Section 8). The crystal is part of the current room's fixed layout.
 
 ---
 
 **Document Status:** Approved for Prototype 0.0.8 implementation planning.  
-**Next Milestones:** Energy HUD and low-energy warning, and recharge crystals.
+**Next Milestones:** Energy HUD and low-energy warning, and recharge crystal visual behavior.
 
-**Implementation Status:** FL-02 — Implement Lantern Energy System implemented (see Section 12). FL-08 — Implement Room Restart implemented (see Section 13). FL-03 — Integrate Energy with Lighting System implemented (see Section 14).
+**Implementation Status:** FL-02 — Implement Lantern Energy System implemented (see Section 12). FL-08 — Implement Room Restart implemented (see Section 13). FL-03 — Integrate Energy with Lighting System implemented (see Section 14). FL-04 — Implement Recharge Crystals implemented (see Section 15).
 
 ---
 

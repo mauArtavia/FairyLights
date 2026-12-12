@@ -19,6 +19,7 @@ add_executable(FairyLights
     src/game/systems/InteractionSystem.cpp
     src/game/objects/Switch.cpp
     src/game/objects/Exit.cpp
+    src/game/objects/RechargeCrystal.cpp
 )
 
 target_link_libraries(FairyLights

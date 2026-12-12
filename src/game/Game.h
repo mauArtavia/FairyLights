@@ -4,11 +4,13 @@
 #include "Lantern.h"
 #include "Vector2.h"
 #include "objects/Exit.h"
+#include "objects/RechargeCrystal.h"
 #include "objects/Switch.h"
 #include "systems/InteractionSystem.h"
 #include "systems/LightingSystem.h"
 
 #include <SDL2/SDL.h>
+#include <vector>
 
 /**
  * @class Game
@@ -126,6 +128,19 @@ class Game {
     SDL_Color getExitColor() const;
 
     /**
+     * @brief Draws the recharge crystals that have not been collected.
+     *
+     * Temporary representation: a diamond in the crystal's color, drawn
+     * above the darkness overlay so it stays visible in the dark.
+     */
+    void drawCrystals();
+
+    /**
+     * @brief Returns the color used to draw a crystal of the given type.
+     */
+    static SDL_Color getCrystalColor(CrystalType type);
+
+    /**
      * @brief Updates the player's position based on keyboard input.
      */
     void updatePlayer();
@@ -174,12 +189,23 @@ class Game {
     void checkExit();
 
     /**
+     * @brief Recharges the lantern for every crystal just collected.
+     *
+     * Called right after an interaction. Each collected crystal recovers
+     * its fraction of the missing energy, and the lighting is updated at
+     * once so it reflects the new energy even if the game pauses before
+     * the next update.
+     */
+    void collectCrystals();
+
+    /**
      * @brief Restores the room to its initial state.
      *
      * Restores the player position, the lantern energy, the switch, the
-     * exit, the locked-exit feedback and the pause state, then updates
-     * the lighting so the next frame already reflects them. The room
-     * objects are reset in place, so the pointers to them stay valid.
+     * exit, the recharge crystals, the locked-exit feedback and the pause
+     * state, then updates the lighting so the next frame already reflects
+     * them. The room objects are reset in place, so the pointers to them
+     * stay valid.
      */
     void restartRoom();
 
@@ -258,6 +284,15 @@ class Game {
      * interactionSystem and Game only reads and coordinates its state.
      */
     Exit* roomExit = nullptr;
+
+    /**
+     * @brief Non-owning pointers to the room's recharge crystals.
+     *
+     * Same ownership rules as roomSwitch: the crystals are owned by
+     * interactionSystem, which never removes them, so the pointers stay
+     * valid for the lifetime of Game.
+     */
+    std::vector<RechargeCrystal*> crystals;
 
     /**
      * @brief Remaining time of the locked-exit feedback, in seconds.
@@ -350,6 +385,19 @@ class Game {
      * @brief Y coordinate of the room switch.
      */
     static constexpr float SWITCH_Y = PLAYER_START_Y + 0.5f;
+
+    /**
+     * @brief X coordinate of the room's recharge crystal.
+     *
+     * Placed in a corner of the playable area, away from the player's
+     * starting position, the switch and the exit.
+     */
+    static constexpr float CRYSTAL_X = 1.5f;
+
+    /**
+     * @brief Y coordinate of the room's recharge crystal.
+     */
+    static constexpr float CRYSTAL_Y = 1.5f;
 
     /**
      * @brief Minimum X coordinate the player can occupy.

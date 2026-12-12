@@ -32,6 +32,8 @@ FL-08 — Implement Room Restart is implemented. The player can restart the room
 
 FL-03 — Integrate Energy with Lighting System is implemented. The lantern's light now dims as its energy drains, and object visibility and interaction follow the dimmed light.
 
+FL-04 — Implement Recharge Crystals is implemented. The room contains a single-use crystal that recovers part of the lantern's missing energy.
+
 The project currently provides:
 
 - C++17 project configuration
@@ -75,6 +77,7 @@ The project currently provides:
 - Energy reset to its initial value
 - Energy-dependent light intensity following a smooth, monotone curve, with a constant light radius
 - No functional light when the lantern is depleted
+- Single-use recharge crystals collected with `E`, in five types recovering 10%, 25%, 50%, 75%, or 100% of the missing energy
 - Pause and resume using the `P` key
 - Full room restart using the `R` key, confirmed with `Enter` or cancelled with `Esc`
 
@@ -90,11 +93,13 @@ The lantern drains energy every frame while the game is active, whether or not t
 
 Pressing `P` pauses or resumes the game. While paused, energy drain, player movement, interactions, mechanisms, and timers stop, while rendering and event processing continue, so the window can still be closed. Time spent paused is never drained when the game resumes.
 
-Pressing `R` opens a restart confirmation, shown in the window title, even while the game is paused. While it is open, gameplay and energy drain stop and only `Enter` and `Esc` are handled. `Enter` restores the player's starting position, the lantern's initial energy, the switch, the exit, and the locked-exit feedback, and leaves the game unpaused. `Esc` closes the confirmation without changing anything, keeping the previous pause state.
+Pressing `R` opens a restart confirmation, shown in the window title, even while the game is paused. While it is open, gameplay and energy drain stop and only `Enter` and `Esc` are handled. `Enter` restores the player's starting position, the lantern's initial energy, the switch, the exit, the recharge crystal, and the locked-exit feedback, and leaves the game unpaused. `Esc` closes the confirmation without changing anything, keeping the previous pause state.
 
 The lantern's light intensity depends on its remaining energy. It stays strong during most of the charge and fades as the lantern approaches depletion, following the conservative curve of the design document, while the light radius stays the same. The dimmed light is used both for the darkness overlay and for the light queries, so objects become hidden and unusable as the light fades. A depleted lantern provides no functional light: the room is covered by the regular maximum darkness, the switch cannot be seen or used, and the player can still move and use the exit, which works in darkness.
 
-There is no HUD to display the energy and no recharge crystals yet, so energy cannot be recovered during play. If the lantern runs too low before the switch is activated, restarting the room with `R` restores it.
+The room contains one blue recharge crystal near its far corner. Pressing `E` next to it recovers 25% of the missing energy and the crystal disappears; it can only be used once per attempt. A crystal is never consumed while the lantern is full, needs no light to be used, and stays visible in complete darkness. It is currently drawn as a simple blue diamond; its final appearance, glow, and halo are future work.
+
+There is no HUD to display the energy yet. If the lantern runs too low before the switch is activated, the crystal recovers part of it, and restarting the room with `R` restores both the lantern and the crystal.
 
 The room, player, and objects are still represented using basic SDL2 primitives. Visual assets and additional lighting abilities remain future development goals.
 
@@ -182,7 +187,7 @@ Introduced the first environmental puzzle, connecting the player, the room, and 
 The remaining work for Prototype 0.0.8 is described in the [Lantern Energy System](docs/design/lantern-energy.md) design document:
 
 - Energy HUD and low-energy warning
-- Recharge crystals
+- Recharge crystal emission and halo
 - Level-specific initial energy and crystal placement
 
 ## Development Rules
@@ -234,7 +239,7 @@ cmake --build build
 | Key             | Action                                  |
 | --------------- | --------------------------------------- |
 | `W` `A` `S` `D` | Move                                    |
-| `E`             | Interact                                |
+| `E`             | Interact / collect a crystal            |
 | `P`             | Pause / resume                          |
 | `R`             | Restart the room (asks to confirm)      |
 | `Enter`         | Confirm the restart                     |
@@ -279,6 +284,7 @@ It also coordinates the systems and room objects:
 - Applies the room rule that unlocks the exit while the switch is active
 - Draws only the objects that receive enough light to be visible
 - Owns the `Lantern`, drains it every active frame, and passes its light intensity to the `LightingSystem`
+- Recharges the lantern when a crystal is collected and updates the lighting at once
 - Toggles the pause state with `P` and skips gameplay updates while paused
 - Restarts the room after a confirmation, resetting the player, the lantern, the switch, and the exit in place
 
@@ -328,9 +334,17 @@ It requires light to be visible, but it can be used even in darkness. `reset()` 
 
 `Switch` and `Exit` do not know about each other. The relationship between them is defined only by `Game`.
 
+### RechargeCrystal
+
+`RechargeCrystal` is a single-use object of one of five types (`Green`, `Blue`, `Yellow`, `Red`, `Purple`), each recovering a different fraction of the missing energy.
+
+It needs no light to be visible or used. It only accepts interaction while it is available and `Game` reports that the lantern is missing energy, so a full lantern never consumes it and it never blocks another object. Collecting it is reported through `consumeCollection()`, and `Game` applies the recharge to the `Lantern`. `reset()` makes it available again when the room restarts.
+
+It does not depend on SDL, `Game`, the `Lantern`, or the `LightingSystem`.
+
 ### Ownership
 
-The `InteractionSystem` owns the room objects. `Game` keeps non-owning pointers to read their states for rendering and to coordinate the switch and the exit.
+The `InteractionSystem` owns the room objects. `Game` keeps non-owning pointers to read their states for rendering and to coordinate the switch, the exit, and the recharge crystals.
 
 The current room geometry, room layout, and player logic remain inside the existing game structure until additional complexity justifies further separation.
 
@@ -358,6 +372,8 @@ FairyLights/
 │       │   ├── Exit.cpp
 │       │   ├── Exit.h
 │       │   ├── InteractiveObject.h
+│       │   ├── RechargeCrystal.cpp
+│       │   ├── RechargeCrystal.h
 │       │   ├── Switch.cpp
 │       │   └── Switch.h
 │       └── systems/
