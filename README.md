@@ -36,6 +36,8 @@ FL-04 — Implement Recharge Crystals is implemented. The room contains a single
 
 FL-05 — Crystal Visual Behavior is implemented. Crystals glow and have a soft halo whose brightness follows the light they receive.
 
+FL-06 — HUD & Depleted State is implemented. An energy bar shows the lantern's charge and warns when it runs low, and a small residual glow marks the player's position once the lantern is depleted.
+
 The project currently provides:
 
 - C++17 project configuration
@@ -81,6 +83,8 @@ The project currently provides:
 - No functional light when the lantern is depleted
 - Single-use recharge crystals collected with `E`, in five types recovering 10%, 25%, 50%, 75%, or 100% of the missing energy
 - Crystal glow and halo, purely visual, brightening with the light received at the crystal
+- Energy HUD bar with a low-energy mark, warning colors and a `!` indicator while energy is low
+- Residual glow beneath the player while the lantern is depleted, purely visual
 - Pause and resume using the `P` key
 - Full room restart using the `R` key, confirmed with `Enter` or cancelled with `Esc`
 
@@ -102,7 +106,7 @@ The lantern's light intensity depends on its remaining energy. It stays strong d
 
 The room contains one blue recharge crystal near its far corner. Pressing `E` next to it recovers 25% of the missing energy and the crystal disappears; it can only be used once per attempt. A crystal is never consumed while the lantern is full, needs no light to be used, and stays visible in complete darkness. It is drawn as a blue diamond with a soft halo: in darkness it keeps 40% of its brightness, and it brightens up to its full color as the lantern's light on it grows, so it depends on both the lantern's energy and its distance. The glow and halo are purely visual: they do not light anything up, reveal objects, or change what can be used.
 
-There is no HUD to display the energy yet. If the lantern runs too low before the switch is activated, the crystal recovers part of it, and restarting the room with `R` restores both the lantern and the crystal.
+An energy bar in the top-left corner shows the lantern's current energy at all times, including while paused. A small mark on the bar shows the low-energy threshold (20%). While the energy is at or below that threshold and above zero, the bar turns orange, its border turns red, and a `!` appears next to it, without blinking. When the lantern is depleted, the bar is empty, its border turns dim red and the `!` disappears. A depleted lantern also leaves a small warm glow on the floor beneath the player, so the player's position stays readable in total darkness. The glow is purely visual: it does not light anything up, reveal the switch, or enable any interaction, and it disappears as soon as the lantern is recharged. If the lantern runs too low before the switch is activated, the crystal recovers part of it, and restarting the room with `R` restores both the lantern and the crystal.
 
 The room, player, and objects are still represented using basic SDL2 primitives. Visual assets and additional lighting abilities remain future development goals.
 
@@ -189,7 +193,6 @@ Introduced the first environmental puzzle, connecting the player, the room, and 
 
 The remaining work for Prototype 0.0.8 is described in the [Lantern Energy System](docs/design/lantern-energy.md) design document:
 
-- Energy HUD and low-energy warning
 - Level-specific initial energy and crystal placement
 
 ## Development Rules
@@ -309,6 +312,7 @@ It also coordinates the systems and room objects:
 - Recharges the lantern when a crystal is collected and updates the lighting at once
 - Toggles the pause state with `P` and skips gameplay updates while paused
 - Restarts the room after a confirmation, resetting the player, the lantern, the switch, and the exit in place
+- Draws the energy HUD from the lantern's current state, and the player's residual glow while the lantern is depleted
 
 ### Lantern
 

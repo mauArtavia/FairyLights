@@ -409,6 +409,12 @@ void Game::render() {
   lightingSystem.render();
 
   /*
+   * With a depleted lantern, a residual glow marks the floor beneath the
+   * player. It is drawn above the overlay and below the player.
+   */
+  drawResidualGlow();
+
+  /*
    * Crystals are drawn above the overlay so they stay recognizable in
    * the dark, including when the lantern is depleted.
    */
@@ -418,6 +424,11 @@ void Game::render() {
    * Draw the player above the lighting overlay.
    */
   drawPlayer();
+
+  /*
+   * The HUD is drawn last, so it is always visible above the scene.
+   */
+  drawHud();
 
   /*
    * Present the completed frame to the display.
@@ -711,7 +722,8 @@ void Game::drawCrystals() {
 
     const SDL_Color color = getCrystalColor(crystal->getType());
 
-    drawCrystalHalo(centerX, centerY, color, haloAlpha);
+    drawRadialGlow(centerX, centerY, CRYSTAL_HALO_RADIUS, CRYSTAL_HALO_RADIUS,
+                   color, haloAlpha);
 
     SDL_SetRenderDrawColor(
         renderer, static_cast<Uint8>(std::lround(color.r * brightness)),
@@ -728,38 +740,38 @@ void Game::drawCrystals() {
   }
 }
 
-void Game::drawCrystalHalo(int centerX, int centerY, SDL_Color color,
-                           Uint8 alpha) {
+void Game::drawRadialGlow(int centerX, int centerY, int radiusX, int radiusY,
+                          SDL_Color color, Uint8 alpha) {
   constexpr float TWO_PI = 6.28318530718f;
 
   /*
    * A fan of triangles around the center. SDL interpolates color and
    * alpha between the opaque center and the transparent edge.
    */
-  std::array<SDL_Vertex, CRYSTAL_HALO_SEGMENTS + 1> vertices{};
-  std::array<int, CRYSTAL_HALO_SEGMENTS * 3> indices{};
+  std::array<SDL_Vertex, RADIAL_GLOW_SEGMENTS + 1> vertices{};
+  std::array<int, RADIAL_GLOW_SEGMENTS * 3> indices{};
 
   vertices[0].position = {static_cast<float>(centerX),
                           static_cast<float>(centerY)};
   vertices[0].color = {color.r, color.g, color.b, alpha};
 
-  for (int i = 0; i < CRYSTAL_HALO_SEGMENTS; ++i) {
-    const float angle = TWO_PI * static_cast<float>(i) / CRYSTAL_HALO_SEGMENTS;
+  for (int i = 0; i < RADIAL_GLOW_SEGMENTS; ++i) {
+    const float angle = TWO_PI * static_cast<float>(i) / RADIAL_GLOW_SEGMENTS;
 
     SDL_Vertex& edge = vertices[static_cast<std::size_t>(i) + 1];
-    edge.position = {centerX + CRYSTAL_HALO_RADIUS * std::cos(angle),
-                     centerY + CRYSTAL_HALO_RADIUS * std::sin(angle)};
+    edge.position = {centerX + radiusX * std::cos(angle),
+                     centerY + radiusY * std::sin(angle)};
     edge.color = {color.r, color.g, color.b, 0};
 
     const std::size_t triangle = static_cast<std::size_t>(i) * 3;
     indices[triangle] = 0;
     indices[triangle + 1] = i + 1;
-    indices[triangle + 2] = (i + 1) % CRYSTAL_HALO_SEGMENTS + 1;
+    indices[triangle + 2] = (i + 1) % RADIAL_GLOW_SEGMENTS + 1;
   }
 
   /*
    * The blend mode is only changed if it can be restored. Failures only
-   * lose the halo for this frame; they are not logged, since they would
+   * lose the glow for this frame; they are not logged, since they would
    * repeat every frame.
    */
   SDL_BlendMode previousBlendMode = SDL_BLENDMODE_NONE;
@@ -775,6 +787,117 @@ void Game::drawCrystalHalo(int centerX, int centerY, SDL_Color color,
                      static_cast<int>(indices.size()));
 
   SDL_SetRenderDrawBlendMode(renderer, previousBlendMode);
+}
+
+void Game::drawResidualGlow() {
+  if (!lantern.isDepleted()) { return; }
+
+  /*
+   * The player stands on its world position, so the glow is centered on
+   * that floor point, beneath the player's feet.
+   */
+  const Vector2 screenPosition =
+      worldToScreen(playerPosition.x, playerPosition.y);
+
+  drawRadialGlow(static_cast<int>(screenPosition.x),
+                 static_cast<int>(screenPosition.y), RESIDUAL_GLOW_RADIUS_X,
+                 RESIDUAL_GLOW_RADIUS_Y, RESIDUAL_GLOW_COLOR,
+                 RESIDUAL_GLOW_ALPHA);
+}
+
+void Game::drawHud() {
+  /*
+   * The bar has a one-pixel border and a one-pixel gap around the fill.
+   */
+  constexpr int INNER_X = HUD_X + 2;
+  constexpr int INNER_Y = HUD_Y + 2;
+  constexpr int INNER_WIDTH = HUD_WIDTH - 4;
+  constexpr int INNER_HEIGHT = HUD_HEIGHT - 4;
+
+  /*
+   * The threshold mark extends past the bar, so it stays visible over
+   * any fill color.
+   */
+  constexpr int MARK_OVERHANG = 3;
+
+  /*
+   * The "!" indicator sits to the right of the bar, as tall as the bar:
+   * a stem, a gap and a dot.
+   */
+  constexpr int INDICATOR_X = HUD_X + HUD_WIDTH + 8;
+  constexpr int INDICATOR_WIDTH = 4;
+  constexpr int INDICATOR_STEM_HEIGHT = 9;
+  constexpr int INDICATOR_DOT_HEIGHT = 3;
+  constexpr int INDICATOR_GAP =
+      HUD_HEIGHT - INDICATOR_STEM_HEIGHT - INDICATOR_DOT_HEIGHT;
+
+  constexpr SDL_Color BACKGROUND_COLOR{20, 20, 28, 255};
+  constexpr SDL_Color BORDER_COLOR{220, 220, 230, 255};
+  constexpr SDL_Color FILL_COLOR{255, 210, 120, 255};
+  constexpr SDL_Color WARNING_BORDER_COLOR{230, 50, 50, 255};
+  constexpr SDL_Color WARNING_FILL_COLOR{255, 120, 40, 255};
+  constexpr SDL_Color DEPLETED_BORDER_COLOR{120, 40, 40, 255};
+  constexpr SDL_Color MARK_COLOR{220, 220, 230, 255};
+
+  const auto setColor = [this](SDL_Color color) {
+    SDL_SetRenderDrawColor(renderer, color.r, color.g, color.b, color.a);
+  };
+
+  /*
+   * The state is read from the lantern every frame, so the bar always
+   * shows the current energy without keeping a copy of it.
+   */
+  const bool lowEnergy = lantern.isLowEnergy();
+  const bool depleted = lantern.isDepleted();
+
+  const SDL_Rect barRect{HUD_X, HUD_Y, HUD_WIDTH, HUD_HEIGHT};
+
+  setColor(BACKGROUND_COLOR);
+  SDL_RenderFillRect(renderer, &barRect);
+
+  /*
+   * The fill is rounded up, so any energy above zero shows at least one
+   * pixel. A depleted lantern leaves the bar empty.
+   */
+  if (!depleted) {
+    const float fraction =
+        std::clamp(lantern.getEnergyPercentage(), 0.0f, 1.0f);
+    const int fillWidth = std::clamp(
+        static_cast<int>(std::ceil(fraction * INNER_WIDTH)), 1, INNER_WIDTH);
+
+    const SDL_Rect fillRect{INNER_X, INNER_Y, fillWidth, INNER_HEIGHT};
+
+    setColor(lowEnergy ? WARNING_FILL_COLOR : FILL_COLOR);
+    SDL_RenderFillRect(renderer, &fillRect);
+  }
+
+  if (depleted) {
+    setColor(DEPLETED_BORDER_COLOR);
+  } else if (lowEnergy) {
+    setColor(WARNING_BORDER_COLOR);
+  } else {
+    setColor(BORDER_COLOR);
+  }
+  SDL_RenderDrawRect(renderer, &barRect);
+
+  const int markX = INNER_X + static_cast<int>(std::lround(
+                                  Lantern::LOW_ENERGY_THRESHOLD * INNER_WIDTH));
+
+  setColor(MARK_COLOR);
+  SDL_RenderDrawLine(renderer, markX, HUD_Y - MARK_OVERHANG, markX,
+                     HUD_Y + HUD_HEIGHT - 1 + MARK_OVERHANG);
+
+  if (lowEnergy) {
+    const SDL_Rect stemRect{INDICATOR_X, HUD_Y, INDICATOR_WIDTH,
+                            INDICATOR_STEM_HEIGHT};
+    const SDL_Rect dotRect{INDICATOR_X,
+                           HUD_Y + INDICATOR_STEM_HEIGHT + INDICATOR_GAP,
+                           INDICATOR_WIDTH, INDICATOR_DOT_HEIGHT};
+
+    setColor(WARNING_BORDER_COLOR);
+    SDL_RenderFillRect(renderer, &stemRect);
+    SDL_RenderFillRect(renderer, &dotRect);
+  }
 }
 
 SDL_Color Game::getCrystalColor(CrystalType type) {

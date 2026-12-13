@@ -456,10 +456,8 @@ The rounding applies only to recharges. Continuous consumption is not rounded.
 
 ### 12.4 Reserved for FL-03 and Later
 
-The following approved rules are not implemented yet. The energy-dependent illumination originally listed here was delivered by FL-03 (see Section 14).
+The following approved rules are not implemented yet. The energy-dependent illumination originally listed here was delivered by FL-03 (see Section 14), and the residual player glow, HUD and low-energy warning by FL-06 (see Section 17).
 
-- Residual player glow (Section 4.3).
-- HUD and low-energy warning (Section 5).
 - Level-specific initial energy and crystal placement (Sections 2.2 and 8). The lantern currently always starts with the default initial energy.
 - Main menu, loading screen and inventory states (Section 3.2). Only active gameplay, the minimal pause and the restart confirmation exist.
 
@@ -544,8 +542,8 @@ From the player's starting position, the switch can be used while the lantern ha
 
 ### 14.4 Not Covered
 
-- Residual player glow (Section 4.3).
-- HUD and low-energy warning (Section 5).
+- Residual player glow (Section 4.3), delivered by FL-06 (see Section 17).
+- HUD and low-energy warning (Section 5), delivered by FL-06 (see Section 17).
 - Recharge crystal emission and halo (Section 7). Crystals themselves were delivered by FL-04 (see Section 15), and their visual behavior by FL-05 (see Section 16).
 
 ## 15. Implementation Status — FL-04
@@ -628,12 +626,65 @@ The game has no camera yet, so the renderer's current viewport is the visible ar
 - A camera or a general culling system.
 - Final crystal artwork. The diamond and halo remain SDL2 primitives.
 
+## 17. Implementation Status — FL-06
+
+This section records what FL-06 — HUD & Depleted State delivered. It implements the HUD and low-energy warning of Section 5 and the residual player glow of Section 4.3, using SDL2 primitives only, without fonts, textures or new dependencies.
+
+### 17.1 Energy HUD
+
+- A horizontal bar of 200 × 14 pixels in the top-left corner of the window, 16 pixels from each edge, drawn above everything else, so it is always visible, including when the lantern is depleted, while paused and while the restart confirmation is open.
+- An opaque dark background and a one-pixel border keep it readable at every darkness level.
+- The fill is proportional to `Lantern::getEnergyPercentage()`. Its width is rounded up, so any energy above zero shows at least one pixel, and the bar is completely empty only when the energy is exactly zero.
+- A vertical mark, extending slightly above and below the bar, shows the low-energy threshold. Its position comes from `Lantern::LOW_ENERGY_THRESHOLD`.
+- The bar shows no numbers.
+
+The HUD reads the lantern's state every time it is drawn and keeps no copy of it, so it updates continuously as energy drains, after a recharge and after a room restart, as Section 5 requires. While the game is paused or the restart confirmation is open the energy does not change, so neither does the HUD.
+
+### 17.2 Low-Energy Warning
+
+The three states of Section 5 come directly from `Lantern::isLowEnergy()` and `Lantern::isDepleted()`; the HUD never recalculates them.
+
+| State      | Fill                | Border    | `!` Indicator |
+| ---------- | ------------------- | --------- | ------------- |
+| Normal     | Warm light yellow   | Light     | Hidden        |
+| Low Energy | Orange              | Red       | Shown         |
+| Depleted   | None (empty bar)    | Dim red   | Hidden        |
+
+- The `!` indicator is drawn to the right of the bar with two filled rectangles, a stem and a dot, in the same red as the border. It gives the warning a shape as well as a color.
+- The warning is static: no animation, blinking, pulsing or timers. It appears and disappears in the same frame the lantern's state changes.
+- At exactly 20% energy the warning is shown, since Low Energy includes the threshold.
+
+### 17.3 Residual Player Glow
+
+- While `Lantern::isDepleted()` is true, a soft warm glow (RGB 255, 200, 120) is drawn on the floor, centered at the player's feet.
+- It is a flattened ellipse with radii of 22 × 11 pixels, matching the isometric floor, fading from an opacity of 90 at its center to fully transparent at its edge.
+- It is drawn above the darkness overlay and below the crystals and the player, so the player always stays on top of it.
+- It disappears in the same frame the lantern is recharged or the room restarts.
+
+The glow is purely visual, as Section 4.3 requires. It is drawn only while rendering and never reaches the `LightingSystem`: the darkness overlay, the light queries, object visibility and interaction requirements are unchanged. With a depleted lantern, every light query still returns 0, the switch stays hidden and unusable, and the exit, which needs no light, can still be used.
+
+### 17.4 Radial Glow Rendering
+
+The FL-05 crystal halo was generalized into a single radial glow drawing function with separate horizontal and vertical radii, used by both the crystal halos and the residual glow. It keeps the behavior of Section 16.2:
+
+- A fan of 24 triangles drawn with `SDL_RenderGeometry`, with the color fading from the center alpha to fully transparent at the edge.
+- The renderer's blend mode is read and alpha blending is set before drawing. If either fails, the glow is skipped and the blend mode is left unchanged. Otherwise the previous blend mode is always restored, even if `SDL_RenderGeometry` fails.
+- A skipped glow never prevents drawing the crystal, the player or the HUD, and the failure is not logged, since it would repeat every frame.
+
+The crystal halos are rendered exactly as before: their radius, colors, alpha and brightness are unchanged.
+
+### 17.5 Not Covered
+
+- Numeric energy display. It would require a font or a custom digit renderer.
+- Animated or audio warnings.
+- Level-specific initial energy and crystal placement (Sections 2.2 and 8).
+
 ---
 
 **Document Status:** Approved for Prototype 0.0.8 implementation planning.  
-**Next Milestones:** Energy HUD and low-energy warning.
+**Next Milestones:** Level-specific initial energy and crystal placement.
 
-**Implementation Status:** FL-02 — Implement Lantern Energy System implemented (see Section 12). FL-08 — Implement Room Restart implemented (see Section 13). FL-03 — Integrate Energy with Lighting System implemented (see Section 14). FL-04 — Implement Recharge Crystals implemented (see Section 15). FL-05 — Crystal Visual Behavior implemented (see Section 16).
+**Implementation Status:** FL-02 — Implement Lantern Energy System implemented (see Section 12). FL-08 — Implement Room Restart implemented (see Section 13). FL-03 — Integrate Energy with Lighting System implemented (see Section 14). FL-04 — Implement Recharge Crystals implemented (see Section 15). FL-05 — Crystal Visual Behavior implemented (see Section 16). FL-06 — HUD & Depleted State implemented (see Section 17).
 
 ---
 

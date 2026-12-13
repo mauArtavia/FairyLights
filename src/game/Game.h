@@ -140,19 +140,46 @@ class Game {
     void drawCrystals();
 
     /**
-     * @brief Draws a crystal's halo as a radial gradient.
+     * @brief Draws a soft elliptical glow as a radial gradient.
      *
-     * The halo fades from the given alpha at its center to fully
-     * transparent at its edge. The renderer's blend mode is restored
-     * afterwards, even if the halo cannot be drawn.
+     * The glow fades from the given alpha at its center to fully
+     * transparent at its edge. It is purely visual: it never changes the
+     * lighting system or any light query. The renderer's blend mode is
+     * restored afterwards. If the blend mode cannot be read or set, the
+     * glow is skipped and the blend mode is left unchanged.
      *
-     * @param centerX Horizontal center of the halo, in screen pixels.
-     * @param centerY Vertical center of the halo, in screen pixels.
-     * @param color Halo color; its alpha is ignored.
-     * @param alpha Opacity at the center of the halo.
+     * @param centerX Horizontal center of the glow, in screen pixels.
+     * @param centerY Vertical center of the glow, in screen pixels.
+     * @param radiusX Horizontal radius of the glow, in screen pixels.
+     * @param radiusY Vertical radius of the glow, in screen pixels.
+     * @param color Glow color; its alpha is ignored.
+     * @param alpha Opacity at the center of the glow.
      */
-    void drawCrystalHalo(int centerX, int centerY, SDL_Color color,
-                         Uint8 alpha);
+    void drawRadialGlow(int centerX, int centerY, int radiusX, int radiusY,
+                        SDL_Color color, Uint8 alpha);
+
+    /**
+     * @brief Draws the residual glow beneath the player.
+     *
+     * Only drawn while the lantern is depleted: a small warm ellipse on
+     * the floor, centered at the player's feet, so the player's position
+     * stays readable in total darkness. It is purely visual and never
+     * reveals objects or enables interactions.
+     */
+    void drawResidualGlow();
+
+    /**
+     * @brief Draws the lantern energy HUD.
+     *
+     * A horizontal bar in the top-left corner, filled in proportion to the
+     * lantern's current energy, with a mark at the low-energy threshold.
+     * It reads the lantern's state while rendering and stores nothing.
+     *
+     * - Normal: light border and warm fill.
+     * - Low energy: red border, warning fill and a "!" indicator.
+     * - Depleted: empty bar with a dim red border and no indicator.
+     */
+    void drawHud();
 
     /**
      * @brief Returns the color used to draw a crystal of the given type.
@@ -432,11 +459,6 @@ class Game {
     static constexpr int CRYSTAL_HALO_RADIUS = 24;
 
     /**
-     * @brief Number of triangles used to draw a crystal's halo.
-     */
-    static constexpr int CRYSTAL_HALO_SEGMENTS = 24;
-
-    /**
      * @brief Opacity at the center of the halo of an unlit crystal.
      */
     static constexpr float CRYSTAL_HALO_MIN_ALPHA = 70.0f;
@@ -445,6 +467,54 @@ class Game {
      * @brief Opacity at the center of the halo of a fully lit crystal.
      */
     static constexpr float CRYSTAL_HALO_MAX_ALPHA = 180.0f;
+
+    /**
+     * @brief Number of triangles used to draw a radial glow.
+     */
+    static constexpr int RADIAL_GLOW_SEGMENTS = 24;
+
+    /**
+     * @brief Horizontal radius of the player's residual glow, in pixels.
+     */
+    static constexpr int RESIDUAL_GLOW_RADIUS_X = 22;
+
+    /**
+     * @brief Vertical radius of the player's residual glow, in pixels.
+     *
+     * Half the horizontal radius, so the glow lies flat on the floor of
+     * the isometric view.
+     */
+    static constexpr int RESIDUAL_GLOW_RADIUS_Y = 11;
+
+    /**
+     * @brief Opacity at the center of the player's residual glow.
+     */
+    static constexpr Uint8 RESIDUAL_GLOW_ALPHA = 90;
+
+    /**
+     * @brief Color of the player's residual glow.
+     */
+    static constexpr SDL_Color RESIDUAL_GLOW_COLOR{255, 200, 120, 255};
+
+    /**
+     * @brief Left edge of the energy bar, in screen pixels.
+     */
+    static constexpr int HUD_X = 16;
+
+    /**
+     * @brief Top edge of the energy bar, in screen pixels.
+     */
+    static constexpr int HUD_Y = 16;
+
+    /**
+     * @brief Width of the energy bar, border included, in pixels.
+     */
+    static constexpr int HUD_WIDTH = 200;
+
+    /**
+     * @brief Height of the energy bar, border included, in pixels.
+     */
+    static constexpr int HUD_HEIGHT = 14;
 
     /**
      * @brief Minimum X coordinate the player can occupy.
