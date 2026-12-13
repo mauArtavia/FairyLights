@@ -9,7 +9,8 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-find_package(SDL2 REQUIRED)
+# SDL_RenderGeometry, used to draw the crystal halos, requires SDL 2.0.18.
+find_package(SDL2 2.0.18 REQUIRED)
 
 option(FAIRY_LIGHTS_DEBUG_LOGS
     "Write [DEBUG] logs to the standard error stream" OFF)

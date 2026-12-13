@@ -460,7 +460,6 @@ The following approved rules are not implemented yet. The energy-dependent illum
 
 - Residual player glow (Section 4.3).
 - HUD and low-energy warning (Section 5).
-- Recharge crystal visual behavior (Section 7). Crystals and their collection rules (Section 6) were delivered by FL-04 (see Section 15).
 - Level-specific initial energy and crystal placement (Sections 2.2 and 8). The lantern currently always starts with the default initial energy.
 - Main menu, loading screen and inventory states (Section 3.2). Only active gameplay, the minimal pause and the restart confirmation exist.
 
@@ -547,7 +546,7 @@ From the player's starting position, the switch can be used while the lantern ha
 
 - Residual player glow (Section 4.3).
 - HUD and low-energy warning (Section 5).
-- Recharge crystal emission and halo (Section 7). Crystals themselves were delivered by FL-04 (see Section 15).
+- Recharge crystal emission and halo (Section 7). Crystals themselves were delivered by FL-04 (see Section 15), and their visual behavior by FL-05 (see Section 16).
 
 ## 15. Implementation Status — FL-04
 
@@ -582,19 +581,59 @@ The current room contains one `Blue` crystal at world position `(1.5, 1.5)`, awa
 
 ### 15.3 Temporary Representation
 
-Until Section 7 is implemented, a crystal is drawn as a simple diamond in its color, above the darkness overlay, so it stays visible even when the lantern is depleted. It has no emission, halo or dynamic brightness, and it does not illuminate anything or contribute to functional lighting.
+When FL-04 was delivered, a crystal was drawn as a simple diamond in its color, above the darkness overlay, so it stayed visible even when the lantern was depleted. It had no emission, halo or dynamic brightness. FL-05 replaced this representation (see Section 16).
 
 ### 15.4 Not Covered
 
-- Crystal self-emission, halo, dynamic brightness and camera-based visibility (Section 7).
+- Crystal self-emission, halo, dynamic brightness and camera-based visibility (Section 7), delivered by FL-05 (see Section 16).
 - Level-specific crystal placement and color (Section 8). The crystal is part of the current room's fixed layout.
+
+## 16. Implementation Status — FL-05
+
+This section records what FL-05 — Crystal Visual Behavior delivered. It implements Section 7 using SDL2 primitives only, without textures or other graphic assets.
+
+### 16.1 Self-Emission and Dynamic Brightness
+
+Each frame, `Game` reads the functional light received at the crystal's world position with the same query used for visibility and interaction (Section 14.2). That value already accounts for the lantern's energy, distance and falloff, so the brightness is never derived from the energy percentage alone (Section 7.2).
+
+```text
+brightness = 0.4 + 0.6 * received
+```
+
+- The crystal's color channels are multiplied by `brightness`. Its alpha is unchanged.
+- With no light, including a depleted lantern, a crystal keeps 40% of its brightness and stays recognizable (Section 7.1).
+- With full light it shows its original color.
+- Each of the five types keeps its own color at every brightness.
+
+### 16.2 Halo
+
+- The halo is a soft disc with a fixed radius of 24 pixels around the crystal's center, drawn with `SDL_RenderGeometry` as a fan of 24 triangles.
+- Its center uses the crystal's color with an alpha from 70, in darkness, to 180, at full light, interpolated with the received light. Its outer edge is fully transparent.
+- It is drawn with alpha blending just before the crystal's diamond. The renderer's previous blend mode is read before drawing and restored afterwards, whatever it was, also when drawing the halo fails.
+- If drawing the halo fails, the diamond is still drawn. The failure is not logged, since it would repeat every frame.
+- `SDL_RenderGeometry` requires SDL 2.0.18 or newer, which the build now requires.
+
+### 16.3 Functional Lighting Separation
+
+The crystal and its halo are drawn above the darkness overlay and only change pixels inside the halo's area. They do not modify the lighting mask, light queries, object visibility or interaction rules, as Section 7.3 requires.
+
+### 16.4 Visible Area
+
+The game has no camera yet, so the renderer's current viewport is the visible area (Section 7.4). A crystal is skipped only when its halo's full rectangle lies completely outside the viewport. A partially visible crystal is drawn, and SDL clips the rest. Collected crystals are not drawn and reappear when the room restarts.
+
+### 16.5 Not Covered
+
+- Ambient or environmental lighting from crystals (Section 7.3).
+- Particles, animations or pulsing effects.
+- A camera or a general culling system.
+- Final crystal artwork. The diamond and halo remain SDL2 primitives.
 
 ---
 
 **Document Status:** Approved for Prototype 0.0.8 implementation planning.  
-**Next Milestones:** Energy HUD and low-energy warning, and recharge crystal visual behavior.
+**Next Milestones:** Energy HUD and low-energy warning.
 
-**Implementation Status:** FL-02 — Implement Lantern Energy System implemented (see Section 12). FL-08 — Implement Room Restart implemented (see Section 13). FL-03 — Integrate Energy with Lighting System implemented (see Section 14). FL-04 — Implement Recharge Crystals implemented (see Section 15).
+**Implementation Status:** FL-02 — Implement Lantern Energy System implemented (see Section 12). FL-08 — Implement Room Restart implemented (see Section 13). FL-03 — Integrate Energy with Lighting System implemented (see Section 14). FL-04 — Implement Recharge Crystals implemented (see Section 15). FL-05 — Crystal Visual Behavior implemented (see Section 16).
 
 ---
 

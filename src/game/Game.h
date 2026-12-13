@@ -130,10 +130,29 @@ class Game {
     /**
      * @brief Draws the recharge crystals that have not been collected.
      *
-     * Temporary representation: a diamond in the crystal's color, drawn
-     * above the darkness overlay so it stays visible in the dark.
+     * Each crystal is a diamond in its color with a halo around it. Both
+     * keep a minimum brightness in the dark and grow brighter with the
+     * light the crystal receives from the lantern. They are drawn above
+     * the darkness overlay, so they stay visible without lighting anything
+     * else. Crystals whose halo lies entirely outside the visible area are
+     * skipped.
      */
     void drawCrystals();
+
+    /**
+     * @brief Draws a crystal's halo as a radial gradient.
+     *
+     * The halo fades from the given alpha at its center to fully
+     * transparent at its edge. The renderer's blend mode is restored
+     * afterwards, even if the halo cannot be drawn.
+     *
+     * @param centerX Horizontal center of the halo, in screen pixels.
+     * @param centerY Vertical center of the halo, in screen pixels.
+     * @param color Halo color; its alpha is ignored.
+     * @param alpha Opacity at the center of the halo.
+     */
+    void drawCrystalHalo(int centerX, int centerY, SDL_Color color,
+                         Uint8 alpha);
 
     /**
      * @brief Returns the color used to draw a crystal of the given type.
@@ -398,6 +417,34 @@ class Game {
      * @brief Y coordinate of the room's recharge crystal.
      */
     static constexpr float CRYSTAL_Y = 1.5f;
+
+    /**
+     * @brief Brightness of a crystal that receives no light, from 0 to 1.
+     *
+     * Its brightness grows linearly with the received light, up to its
+     * full color when fully lit.
+     */
+    static constexpr float CRYSTAL_MIN_BRIGHTNESS = 0.4f;
+
+    /**
+     * @brief Radius of a crystal's halo, in screen pixels.
+     */
+    static constexpr int CRYSTAL_HALO_RADIUS = 24;
+
+    /**
+     * @brief Number of triangles used to draw a crystal's halo.
+     */
+    static constexpr int CRYSTAL_HALO_SEGMENTS = 24;
+
+    /**
+     * @brief Opacity at the center of the halo of an unlit crystal.
+     */
+    static constexpr float CRYSTAL_HALO_MIN_ALPHA = 70.0f;
+
+    /**
+     * @brief Opacity at the center of the halo of a fully lit crystal.
+     */
+    static constexpr float CRYSTAL_HALO_MAX_ALPHA = 180.0f;
 
     /**
      * @brief Minimum X coordinate the player can occupy.

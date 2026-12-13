@@ -3,6 +3,7 @@
 #include "Log.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <iostream>
 #include <memory>
@@ -660,11 +661,19 @@ void Game::drawExit() {
 
 void Game::drawCrystals() {
   /*
-   * Each crystal is temporarily represented by a filled upright diamond
-   * standing on its floor position.
+   * Each crystal is represented by a filled upright diamond standing on
+   * its floor position, centered in its halo.
    */
   constexpr int HALF_WIDTH = 6;
   constexpr int HALF_HEIGHT = 10;
+
+  /*
+   * Drawing coordinates are relative to the viewport, so the visible area
+   * starts at the origin and has the viewport's size.
+   */
+  SDL_Rect viewport{0, 0, 0, 0};
+  SDL_RenderGetViewport(renderer, &viewport);
+  const SDL_Rect visibleArea{0, 0, viewport.w, viewport.h};
 
   for (const RechargeCrystal* crystal : crystals) {
     if (!crystal->isAvailable()) { continue; }
@@ -675,8 +684,39 @@ void Game::drawCrystals() {
     const int centerX = static_cast<int>(screenPosition.x);
     const int centerY = static_cast<int>(screenPosition.y) - HALF_HEIGHT;
 
+    /*
+     * The halo is the largest part of a crystal: the crystal is skipped
+     * only when the halo lies entirely outside the visible area.
+     */
+    const SDL_Rect haloBounds{
+        centerX - CRYSTAL_HALO_RADIUS, centerY - CRYSTAL_HALO_RADIUS,
+        2 * CRYSTAL_HALO_RADIUS + 1, 2 * CRYSTAL_HALO_RADIUS + 1};
+
+    if (!SDL_HasIntersection(&haloBounds, &visibleArea)) { continue; }
+
+    /*
+     * Brightness follows the functional light received at the crystal's
+     * position, which accounts for the lantern's energy, distance and
+     * falloff. It never drops below a minimum self-emission.
+     */
+    const float received =
+        std::clamp(getLightIntensityAt(position), 0.0f, 1.0f);
+
+    const float brightness =
+        CRYSTAL_MIN_BRIGHTNESS + (1.0f - CRYSTAL_MIN_BRIGHTNESS) * received;
+
+    const Uint8 haloAlpha = static_cast<Uint8>(std::lround(
+        CRYSTAL_HALO_MIN_ALPHA +
+        (CRYSTAL_HALO_MAX_ALPHA - CRYSTAL_HALO_MIN_ALPHA) * received));
+
     const SDL_Color color = getCrystalColor(crystal->getType());
-    SDL_SetRenderDrawColor(renderer, color.r, color.g, color.b, color.a);
+
+    drawCrystalHalo(centerX, centerY, color, haloAlpha);
+
+    SDL_SetRenderDrawColor(
+        renderer, static_cast<Uint8>(std::lround(color.r * brightness)),
+        static_cast<Uint8>(std::lround(color.g * brightness)),
+        static_cast<Uint8>(std::lround(color.b * brightness)), color.a);
 
     for (int dy = -HALF_HEIGHT; dy <= HALF_HEIGHT; ++dy) {
       const int halfRow =
@@ -686,6 +726,55 @@ void Game::drawCrystals() {
                          centerX + halfRow, centerY + dy);
     }
   }
+}
+
+void Game::drawCrystalHalo(int centerX, int centerY, SDL_Color color,
+                           Uint8 alpha) {
+  constexpr float TWO_PI = 6.28318530718f;
+
+  /*
+   * A fan of triangles around the center. SDL interpolates color and
+   * alpha between the opaque center and the transparent edge.
+   */
+  std::array<SDL_Vertex, CRYSTAL_HALO_SEGMENTS + 1> vertices{};
+  std::array<int, CRYSTAL_HALO_SEGMENTS * 3> indices{};
+
+  vertices[0].position = {static_cast<float>(centerX),
+                          static_cast<float>(centerY)};
+  vertices[0].color = {color.r, color.g, color.b, alpha};
+
+  for (int i = 0; i < CRYSTAL_HALO_SEGMENTS; ++i) {
+    const float angle = TWO_PI * static_cast<float>(i) / CRYSTAL_HALO_SEGMENTS;
+
+    SDL_Vertex& edge = vertices[static_cast<std::size_t>(i) + 1];
+    edge.position = {centerX + CRYSTAL_HALO_RADIUS * std::cos(angle),
+                     centerY + CRYSTAL_HALO_RADIUS * std::sin(angle)};
+    edge.color = {color.r, color.g, color.b, 0};
+
+    const std::size_t triangle = static_cast<std::size_t>(i) * 3;
+    indices[triangle] = 0;
+    indices[triangle + 1] = i + 1;
+    indices[triangle + 2] = (i + 1) % CRYSTAL_HALO_SEGMENTS + 1;
+  }
+
+  /*
+   * The blend mode is only changed if it can be restored. Failures only
+   * lose the halo for this frame; they are not logged, since they would
+   * repeat every frame.
+   */
+  SDL_BlendMode previousBlendMode = SDL_BLENDMODE_NONE;
+
+  if (SDL_GetRenderDrawBlendMode(renderer, &previousBlendMode) != 0) { return; }
+
+  if (SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND) != 0) {
+    return;
+  }
+
+  SDL_RenderGeometry(renderer, nullptr, vertices.data(),
+                     static_cast<int>(vertices.size()), indices.data(),
+                     static_cast<int>(indices.size()));
+
+  SDL_SetRenderDrawBlendMode(renderer, previousBlendMode);
 }
 
 SDL_Color Game::getCrystalColor(CrystalType type) {

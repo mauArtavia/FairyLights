@@ -34,6 +34,8 @@ FL-03 — Integrate Energy with Lighting System is implemented. The lantern's li
 
 FL-04 — Implement Recharge Crystals is implemented. The room contains a single-use crystal that recovers part of the lantern's missing energy.
 
+FL-05 — Crystal Visual Behavior is implemented. Crystals glow and have a soft halo whose brightness follows the light they receive.
+
 The project currently provides:
 
 - C++17 project configuration
@@ -78,6 +80,7 @@ The project currently provides:
 - Energy-dependent light intensity following a smooth, monotone curve, with a constant light radius
 - No functional light when the lantern is depleted
 - Single-use recharge crystals collected with `E`, in five types recovering 10%, 25%, 50%, 75%, or 100% of the missing energy
+- Crystal glow and halo, purely visual, brightening with the light received at the crystal
 - Pause and resume using the `P` key
 - Full room restart using the `R` key, confirmed with `Enter` or cancelled with `Esc`
 
@@ -97,7 +100,7 @@ Pressing `R` opens a restart confirmation, shown in the window title, even while
 
 The lantern's light intensity depends on its remaining energy. It stays strong during most of the charge and fades as the lantern approaches depletion, following the conservative curve of the design document, while the light radius stays the same. The dimmed light is used both for the darkness overlay and for the light queries, so objects become hidden and unusable as the light fades. A depleted lantern provides no functional light: the room is covered by the regular maximum darkness, the switch cannot be seen or used, and the player can still move and use the exit, which works in darkness.
 
-The room contains one blue recharge crystal near its far corner. Pressing `E` next to it recovers 25% of the missing energy and the crystal disappears; it can only be used once per attempt. A crystal is never consumed while the lantern is full, needs no light to be used, and stays visible in complete darkness. It is currently drawn as a simple blue diamond; its final appearance, glow, and halo are future work.
+The room contains one blue recharge crystal near its far corner. Pressing `E` next to it recovers 25% of the missing energy and the crystal disappears; it can only be used once per attempt. A crystal is never consumed while the lantern is full, needs no light to be used, and stays visible in complete darkness. It is drawn as a blue diamond with a soft halo: in darkness it keeps 40% of its brightness, and it brightens up to its full color as the lantern's light on it grows, so it depends on both the lantern's energy and its distance. The glow and halo are purely visual: they do not light anything up, reveal objects, or change what can be used.
 
 There is no HUD to display the energy yet. If the lantern runs too low before the switch is activated, the crystal recovers part of it, and restarting the room with `R` restores both the lantern and the crystal.
 
@@ -187,7 +190,6 @@ Introduced the first environmental puzzle, connecting the player, the room, and 
 The remaining work for Prototype 0.0.8 is described in the [Lantern Energy System](docs/design/lantern-energy.md) design document:
 
 - Energy HUD and low-energy warning
-- Recharge crystal emission and halo
 - Level-specific initial energy and crystal placement
 
 ## Development Rules
@@ -204,7 +206,7 @@ The remaining work for Prototype 0.0.8 is described in the [Lantern Energy Syste
 
 - C++17 compatible compiler
 - CMake 3.16 or newer
-- SDL2 development libraries
+- SDL2 development libraries, version 2.0.18 or newer
 - Git
 
 On Ubuntu, install the required packages:
@@ -360,7 +362,7 @@ It requires light to be visible, but it can be used even in darkness. `reset()` 
 
 It needs no light to be visible or used. It only accepts interaction while it is available and `Game` reports that the lantern is missing energy, so a full lantern never consumes it and it never blocks another object. Collecting it is reported through `consumeCollection()`, and `Game` applies the recharge to the `Lantern`. `reset()` makes it available again when the room restarts.
 
-It does not depend on SDL, `Game`, the `Lantern`, or the `LightingSystem`.
+It does not depend on SDL, `Game`, the `Lantern`, or the `LightingSystem`. `Game` draws it above the darkness overlay, with a brightness and halo based on the light received at its position, and skips it when its halo lies completely outside the visible area.
 
 ### Logging
 
