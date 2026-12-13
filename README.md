@@ -245,6 +245,26 @@ cmake --build build
 | `Enter`         | Confirm the restart                     |
 | `Esc`           | Cancel the restart                      |
 
+### Debug Logs
+
+Debug logs are disabled by default. To enable them, configure the build with the `FAIRY_LIGHTS_DEBUG_LOGS` option:
+
+```bash
+cmake -S . -B build -DFAIRY_LIGHTS_DEBUG_LOGS=ON
+cmake --build build
+```
+
+Logs are written to the standard error stream, one line per event:
+
+```text
+[DEBUG] [Game] Room restart requested.
+[DEBUG] [Lantern] Energy level 85%: 84.0 (84.0%), intensity 0.98.
+[DEBUG] [RechargeCrystal] Crystal consumed: Blue (25%).
+[DEBUG] [Lantern] Recharge 25%: 50.0 -> 62.5.
+```
+
+Without the option, the logging code is compiled out and the game prints only its messages for the player.
+
 ## Continuous Integration
 
 Fairy Lights uses GitHub Actions to automatically validate the project build.
@@ -342,6 +362,14 @@ It needs no light to be visible or used. It only accepts interaction while it is
 
 It does not depend on SDL, `Game`, the `Lantern`, or the `LightingSystem`.
 
+### Logging
+
+`Log.h` provides the `FL_LOG_DEBUG(category, message)` macro, which writes `[DEBUG] [Category] Message` lines to the standard error stream when the `FAIRY_LIGHTS_DEBUG_LOGS` CMake option is enabled. It has no dependencies beyond the C++ standard library.
+
+Each class or system logs under its own category: `Game`, `Lantern`, `Lighting`, `Interaction`, `Switch`, `Exit`, and `RechargeCrystal`. Every feature logs its events and state changes from the start, such as pauses, restarts, interactions, object state changes, recharges, and lantern energy crossing each 5% level. Nothing is logged every frame: continuous updates, rendering, and repeated queries are never logged, and state setters called every frame only log actual changes.
+
+Messages for the player stay on the standard output, separate from the debug logs.
+
 ### Ownership
 
 The `InteractionSystem` owns the room objects. `Game` keeps non-owning pointers to read their states for rendering and to coordinate the switch, the exit, and the recharge crystals.
@@ -367,6 +395,7 @@ FairyLights/
 │       ├── Game.h
 │       ├── Lantern.cpp
 │       ├── Lantern.h
+│       ├── Log.h
 │       ├── Vector2.h
 │       ├── objects/
 │       │   ├── Exit.cpp

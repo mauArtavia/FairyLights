@@ -1,5 +1,7 @@
 #include "Lantern.h"
 
+#include "Log.h"
+
 #include <algorithm>
 #include <array>
 #include <charconv>
@@ -156,15 +158,58 @@ void Lantern::update(float deltaTime) {
   if (!(deltaTime > 0.0f)) return;
   if (isDepleted()) return;
 
+  const float previousEnergy = currentEnergy;
+  const bool wasLowEnergy = Log::DEBUG_ENABLED && isLowEnergy();
+
   currentEnergy = std::max(0.0f, currentEnergy - DRAIN_RATE * deltaTime);
+
+  if (Log::DEBUG_ENABLED) {
+    // Consumption is logged when it crosses a 5% threshold. Thresholds are
+    // checked from the lowest up, so an update that crosses several only
+    // reports the lowest one reached. Reaching a threshold counts.
+    constexpr int THRESHOLD_STEPS = 20;
+    for (int step = 0; step < THRESHOLD_STEPS; ++step) {
+      const float threshold =
+          maxEnergy * static_cast<float>(step) / THRESHOLD_STEPS;
+      if (previousEnergy > threshold && currentEnergy <= threshold) {
+        FL_LOG_DEBUG("Lantern", "Energy level "
+                                    << step * 5 << "%: " << currentEnergy
+                                    << " (" << getEnergyPercentage() * 100.0f
+                                    << "%), intensity " << std::setprecision(2)
+                                    << getIntensity() << ".");
+        break;
+      }
+    }
+
+    if (!wasLowEnergy && isLowEnergy()) {
+      FL_LOG_DEBUG("Lantern", "Low energy: " << currentEnergy << " ("
+                                             << getEnergyPercentage() * 100.0f
+                                             << "%).");
+    }
+
+    if (isDepleted()) { FL_LOG_DEBUG("Lantern", "Depleted."); }
+  }
 }
 
 void Lantern::recharge(float recoveryFraction) {
   // Written as a negated range check so that NaN is ignored as well.
-  if (!(recoveryFraction >= 0.0f && recoveryFraction <= 1.0f)) return;
+  if (!(recoveryFraction >= 0.0f && recoveryFraction <= 1.0f)) {
+    FL_LOG_DEBUG("Lantern", "Recharge ignored: invalid fraction "
+                                << std::setprecision(2) << recoveryFraction
+                                << ".");
+    return;
+  }
   // A zero recovery must not change the energy, even through rounding.
-  if (recoveryFraction == 0.0f) return;
-  if (currentEnergy >= maxEnergy) return;
+  if (recoveryFraction == 0.0f) {
+    FL_LOG_DEBUG("Lantern", "Recharge ignored: zero fraction.");
+    return;
+  }
+  if (currentEnergy >= maxEnergy) {
+    FL_LOG_DEBUG("Lantern", "Recharge ignored: lantern full.");
+    return;
+  }
+
+  const float previousEnergy = currentEnergy;
 
   const double current = toShortestDecimal(currentEnergy);
   const double fraction = toShortestDecimal(recoveryFraction);
@@ -173,9 +218,17 @@ void Lantern::recharge(float recoveryFraction) {
 
   currentEnergy =
       static_cast<float>(std::min(maximum, roundUpToTenth(recovered)));
+
+  FL_LOG_DEBUG("Lantern",
+               "Recharge " << std::setprecision(0) << recoveryFraction * 100.0f
+                           << "%: " << std::setprecision(1) << previousEnergy
+                           << " -> " << currentEnergy << ".");
 }
 
 void Lantern::reset() {
+  FL_LOG_DEBUG("Lantern", "Energy reset: " << currentEnergy << " -> "
+                                           << initialEnergy << ".");
+
   currentEnergy = initialEnergy;
 }
 

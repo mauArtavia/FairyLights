@@ -1,5 +1,29 @@
 #include "RechargeCrystal.h"
 
+#include "../Log.h"
+
+namespace {
+/**
+ * @brief Returns the name of a crystal type, for debug messages.
+ */
+const char* typeName(CrystalType type) {
+  switch (type) {
+  case CrystalType::Green:
+    return "Green";
+  case CrystalType::Blue:
+    return "Blue";
+  case CrystalType::Yellow:
+    return "Yellow";
+  case CrystalType::Red:
+    return "Red";
+  case CrystalType::Purple:
+    return "Purple";
+  }
+
+  return "Unknown";
+}
+} // namespace
+
 RechargeCrystal::RechargeCrystal(const Vector2& position, CrystalType type)
     : position(position), type(type), available(true), rechargeNeeded(false),
       collectionPending(false) {}
@@ -17,6 +41,11 @@ void RechargeCrystal::interact() {
 
   available = false;
   collectionPending = true;
+
+  FL_LOG_DEBUG("RechargeCrystal",
+               "Crystal consumed: " << typeName(type) << " ("
+                                    << std::setprecision(0)
+                                    << getRecoveryFraction() * 100.0f << "%).");
 }
 
 CrystalType RechargeCrystal::getType() const {
@@ -58,4 +87,6 @@ bool RechargeCrystal::consumeCollection() {
 void RechargeCrystal::reset() {
   available = true;
   collectionPending = false;
+
+  FL_LOG_DEBUG("RechargeCrystal", "Crystal reset: " << typeName(type) << ".");
 }

@@ -1,5 +1,7 @@
 #include "Exit.h"
 
+#include "../Log.h"
+
 Exit::Exit(const Vector2& position)
     : position(position), state(ExitState::Locked), escaped(false),
       lockedAttemptPending(false) {}
@@ -15,13 +17,24 @@ bool Exit::canInteract() const {
 void Exit::interact() {
   if (state == ExitState::Unlocked) {
     escaped = true;
+    FL_LOG_DEBUG("Exit", "Escaped.");
   } else {
     lockedAttemptPending = true;
+    FL_LOG_DEBUG("Exit", "Locked attempt.");
   }
 }
 
 void Exit::setUnlocked(bool unlocked) {
-  state = unlocked ? ExitState::Unlocked : ExitState::Locked;
+  const ExitState newState = unlocked ? ExitState::Unlocked : ExitState::Locked;
+
+  /*
+   * Game calls this every frame, so only actual changes are logged.
+   */
+  if (newState != state) {
+    FL_LOG_DEBUG("Exit", (unlocked ? "Unlocked." : "Locked."));
+  }
+
+  state = newState;
 }
 
 ExitState Exit::getState() const {
@@ -43,6 +56,8 @@ void Exit::reset() {
   state = ExitState::Locked;
   escaped = false;
   lockedAttemptPending = false;
+
+  FL_LOG_DEBUG("Exit", "Reset: Locked.");
 }
 
 float Exit::getMinVisibleIntensity() const {

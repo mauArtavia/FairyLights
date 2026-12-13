@@ -1,5 +1,7 @@
 #include "Switch.h"
 
+#include "../Log.h"
+
 Switch::Switch(const Vector2& position)
     : position(position), state(SwitchState::Inactive) {}
 
@@ -14,6 +16,10 @@ bool Switch::canInteract() const {
 void Switch::interact() {
   state = state == SwitchState::Inactive ? SwitchState::Active
                                          : SwitchState::Inactive;
+
+  FL_LOG_DEBUG("Switch",
+               (state == SwitchState::Active ? "Inactive -> Active."
+                                             : "Active -> Inactive."));
 }
 
 SwitchState Switch::getState() const {
@@ -22,6 +28,8 @@ SwitchState Switch::getState() const {
 
 void Switch::reset() {
   state = SwitchState::Inactive;
+
+  FL_LOG_DEBUG("Switch", "Reset: Inactive.");
 }
 
 float Switch::getMinVisibleIntensity() const {

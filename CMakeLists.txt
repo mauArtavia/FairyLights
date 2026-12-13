@@ -11,6 +11,9 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(SDL2 REQUIRED)
 
+option(FAIRY_LIGHTS_DEBUG_LOGS
+    "Write [DEBUG] logs to the standard error stream" OFF)
+
 add_executable(FairyLights
     src/main.cpp
     src/game/Game.cpp
@@ -24,4 +27,8 @@ add_executable(FairyLights
 
 target_link_libraries(FairyLights
     PRIVATE SDL2::SDL2
+)
+
+target_compile_definitions(FairyLights
+    PRIVATE FAIRY_LIGHTS_DEBUG_LOGS=$<BOOL:${FAIRY_LIGHTS_DEBUG_LOGS}>
 )

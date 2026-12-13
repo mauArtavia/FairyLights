@@ -1,5 +1,7 @@
 #include "LightingSystem.h"
 
+#include "../Log.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -32,6 +34,10 @@ bool LightingSystem::initialize(SDL_Renderer* renderer, int width, int height) {
   }
 
   pixels.resize(static_cast<std::size_t>(width) * height);
+
+  FL_LOG_DEBUG("Lighting", "Initialized: " << width << "x" << height
+                                           << ", radius " << LIGHT_RADIUS
+                                           << ".");
 
   return true;
 }

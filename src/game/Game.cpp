@@ -1,5 +1,7 @@
 #include "Game.h"
 
+#include "Log.h"
+
 #include <algorithm>
 #include <cmath>
 #include <iostream>
@@ -102,6 +104,10 @@ bool Game::initialize() {
 
   running = true;
 
+  FL_LOG_DEBUG("Game", "Initialized: window 800x600, energy "
+                           << lantern.getCurrentEnergy() << "/"
+                           << lantern.getMaxEnergy() << ".");
+
   return true;
 }
 
@@ -145,7 +151,10 @@ bool Game::processEvents() {
   SDL_Event event;
 
   while (SDL_PollEvent(&event)) {
-    if (event.type == SDL_QUIT) { running = false; }
+    if (event.type == SDL_QUIT) {
+      FL_LOG_DEBUG("Game", "Window close requested.");
+      running = false;
+    }
 
     /*
      * Pause, interaction and restart are single-press actions: held keys
@@ -167,19 +176,31 @@ bool Game::processEvents() {
        */
       if (restartConfirmationOpen) {
         if (key == SDL_SCANCODE_RETURN || key == SDL_SCANCODE_KP_ENTER) {
+          FL_LOG_DEBUG("Game", "Room restart confirmed.");
           restartRoom();
           setRestartConfirmationOpen(false);
           restartConfirmationResolved = true;
         } else if (key == SDL_SCANCODE_ESCAPE) {
+          FL_LOG_DEBUG("Game", "Room restart cancelled.");
           setRestartConfirmationOpen(false);
           restartConfirmationResolved = true;
         }
       } else {
-        if (key == SDL_SCANCODE_R) { setRestartConfirmationOpen(true); }
+        if (key == SDL_SCANCODE_R) {
+          FL_LOG_DEBUG("Game", "Room restart requested.");
+          setRestartConfirmationOpen(true);
+        }
 
-        if (key == SDL_SCANCODE_P) { paused = !paused; }
+        if (key == SDL_SCANCODE_P) {
+          paused = !paused;
+          FL_LOG_DEBUG("Game", (paused ? "Paused." : "Resumed."));
+        }
 
         if (!paused && key == SDL_SCANCODE_E) {
+          FL_LOG_DEBUG("Game", "Interaction requested at ("
+                                   << playerPosition.x << ", "
+                                   << playerPosition.y << ").");
+
           /*
            * Crystals only accept interaction while the lantern is missing
            * energy, so a full lantern never consumes one and never lets
@@ -304,6 +325,8 @@ void Game::checkExit() {
   if (roomExit->hasEscaped()) {
     std::cout << "You escaped the room!" << std::endl;
 
+    FL_LOG_DEBUG("Game", "Player escaped. Ending game loop.");
+
     running = false;
   }
 }
@@ -340,6 +363,11 @@ void Game::restartRoom() {
    * lighting query already use the initial position.
    */
   updateLighting();
+
+  FL_LOG_DEBUG("Game", "Room restarted: player ("
+                           << playerPosition.x << ", " << playerPosition.y
+                           << "), energy " << lantern.getCurrentEnergy()
+                           << ".");
 }
 
 void Game::setRestartConfirmationOpen(bool open) {
