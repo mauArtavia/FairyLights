@@ -730,7 +730,7 @@ This section records the validation state of Prototype 0.0.8. It does not change
 | Kind                    | Status                                                                              |
 | ----------------------- | ----------------------------------------------------------------------------------- |
 | Automated tests         | 98 cases (63 unit, 35 integration), passing locally with debug logs disabled and enabled (Section 18.1). |
-| Continuous integration  | Configured (Section 18.3); not run on GitHub yet.                                   |
+| Continuous integration  | Passed in GitHub Actions for commit `a94bad4`: formatting, and Release build and tests with debug logs disabled and enabled (Section 18.3). |
 | Manual validation       | Completed: 12/12 manual tests PASS.                                                 |
 
 The [manual validation checklist](../testing/manual-validation.md) describes the manual tests, organized by area, with their setup, steps, expected results and pass criteria, and records their results. It also lists the behaviors that are covered only by automated tests. All 12 manual tests were executed and passed; their observations are recorded there.
@@ -739,10 +739,10 @@ The initial balance values (Section 9) remain pending playtesting; the manual va
 
 ---
 
-**Document Status:** Approved for Prototype 0.0.8 implementation planning.  
+**Document Status:** Approved design. Prototype 0.0.8 completed.\
 **Next Milestones:** Level-specific initial energy and crystal placement, after Prototype 0.0.8 (see Section 18.4).
 
-**Implementation Status:** FL-02 — Implement Lantern Energy System implemented (see Section 12). FL-08 — Implement Room Restart implemented (see Section 13). FL-03 — Integrate Energy with Lighting System implemented (see Section 14). FL-04 — Implement Recharge Crystals implemented (see Section 15). FL-05 — Crystal Visual Behavior implemented (see Section 16). FL-06 — HUD & Depleted State implemented (see Section 17). FL-07 — Testing, Quality & CI implemented (see Section 18). FL-07.4 — Manual validation completed, 12/12 manual tests passed (see Section 19).
+**Implementation Status:** FL-02 — Implement Lantern Energy System implemented (see Section 12). FL-08 — Implement Room Restart implemented (see Section 13). FL-03 — Integrate Energy with Lighting System implemented (see Section 14). FL-04 — Implement Recharge Crystals implemented (see Section 15). FL-05 — Crystal Visual Behavior implemented (see Section 16). FL-06 — HUD & Depleted State implemented (see Section 17). FL-07 — Testing, Quality & CI implemented (see Section 18). FL-07.4 — Manual validation completed, 12/12 manual tests passed (see Section 19). FL-07 and Prototype 0.0.8 completed.
 
 ---
 

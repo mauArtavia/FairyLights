@@ -18,7 +18,7 @@ The approved rules are described in the [Lantern Energy System](../design/lanter
 | Kind                     | Status                                                                                                   |
 | ------------------------ | -------------------------------------------------------------------------------------------------------- |
 | Automated tests (CTest)  | Passing locally with debug logs disabled and enabled: 63 unit and 35 integration test cases.             |
-| Continuous integration   | Workflow configured (`.github/workflows/ci.yml`). Not run on GitHub yet: it runs on the first push.      |
+| Continuous integration   | Passed in GitHub Actions for commit `a94bad4`: formatting, and Release build and CTest with debug logs disabled and enabled. |
 | Manual tests             | Completed: 12/12 passed. Results are recorded in [Section 8](#8-results).                                |
 
 A manual test is marked `PASS` or `FAIL` only after it has been executed by a person. It passes when its pass criterion is met; any deviation from its steps observed during the execution is recorded in its notes in [Section 8](#8-results). The 98 automated test cases and the 12 manual tests are counted separately.

@@ -24,7 +24,7 @@ The main goal is to explore whether a simple gameplay concept based on limited v
 
 ## Current Status
 
-### Prototype 0.0.8 — Light & Resource Management (in progress)
+### Prototype 0.0.8 — Light & Resource Management
 
 FL-02 — Implement Lantern Energy System is implemented. The lantern now has a limited energy supply that drains during active gameplay, and the game can be paused.
 
@@ -44,7 +44,7 @@ FL-07.4 — Manual Validation is complete. The 12 manual tests of the [manual va
 
 #### Scope of 0.0.8
 
-Prototype 0.0.8 covers the lantern energy system, the energy-dependent lighting, recharge crystals, the energy HUD, the depleted state, and their integration in a single fixed room. Its 98 automated test cases pass locally, and its 12 manual tests were executed and passed. The CI workflow has not run on GitHub yet. The lantern always starts with the default initial energy of 100 units, and the room's single crystal has a fixed position and color.
+Prototype 0.0.8 covers the lantern energy system, the energy-dependent lighting, recharge crystals, the energy HUD, the depleted state, and their integration in a single fixed room. Its 98 automated test cases pass, both locally and in GitHub Actions, with debug logs disabled and enabled, and its 12 manual tests were executed and passed. The lantern always starts with the default initial energy of 100 units, and the room's single crystal has a fixed position and color.
 
 Level-specific initial energy and crystal placement, described in the design document, are outside the current scope and reserved for a later milestone. They are not implemented.
 
@@ -201,6 +201,22 @@ Introduced the first environmental puzzle, connecting the player, the room, and 
 - Analytical light intensity queries in `LightingSystem`
 - Object visibility and interaction integrated with lighting
 - Functional validation of the interaction and environment systems
+
+#### Prototype 0.0.8 — Light & Resource Management
+
+Turned light into a limited resource the player has to manage, in a single fixed room.
+
+- Lantern energy with continuous drain, low-energy and depleted states
+- Energy-dependent light intensity following a conservative curve, with a constant radius
+- Single-use recharge crystals recovering a fraction of the missing energy
+- Crystal glow and halo, purely visual
+- Energy HUD with a low-energy warning, and a residual glow while depleted
+- Manual pause, automatic pause while the window is inactive, and room restart with confirmation
+- Categorized debug logs
+- Unit and integration tests with CTest, and a CI workflow checking formatting and building and testing with debug logs disabled and enabled
+- Manual validation of the milestone: 12/12 manual tests passed
+
+Level-specific initial energy and crystal placement were left out of this milestone (see [Next Steps](#next-steps)).
 
 ### Next Steps
 
