@@ -133,8 +133,12 @@ class Lantern {
 
     /**
      * @brief Energy currently available, in units.
+     *
+     * Stored in double precision so that continuous drain does not
+     * accumulate float rounding errors, which would make it depend on the
+     * frame rate. The public API still exposes it as float.
      */
-    float currentEnergy;
+    double currentEnergy;
 };
 
 #endif // FAIRY_LIGHTS_LANTERN_H

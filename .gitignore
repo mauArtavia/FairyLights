@@ -1,6 +1,8 @@
 # Build
 build/
 cmake-build-*/
+build-it/
+build-logs-*/
 
 # Compiled binaries
 *.o

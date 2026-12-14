@@ -9,9 +9,10 @@
 #include <memory>
 #include <utility>
 
-Game::Game()
-    : running(false), window(nullptr), renderer(nullptr),
-      playerPosition{PLAYER_START_X, PLAYER_START_Y}, deltaTime(0.0f) {
+Game::Game(KeyboardStateSource keyboardStateSource)
+    : playerPosition{PLAYER_START_X, PLAYER_START_Y}, running(false),
+      window(nullptr), renderer(nullptr), deltaTime(0.0f),
+      keyboardStateSource(keyboardStateSource) {
   /*
    * The interaction system takes ownership of the room objects. Game
    * keeps non-owning pointers to read and coordinate their states.
@@ -120,34 +121,54 @@ int Game::run() {
   while (running) {
     const Uint64 currentTime = SDL_GetPerformanceCounter();
 
-    deltaTime = static_cast<float>(currentTime - previousTime) /
-                static_cast<float>(SDL_GetPerformanceFrequency());
+    const float frameTime = static_cast<float>(currentTime - previousTime) /
+                            static_cast<float>(SDL_GetPerformanceFrequency());
 
     previousTime = currentTime;
 
-    const bool restartConfirmationResolved = processEvents();
-
     /*
-     * deltaTime is still measured every frame while paused or while the
-     * restart confirmation is open, so the first frame after resuming
-     * only covers that frame, not the whole wait.
-     *
-     * The frame that confirms or cancels a restart skips update() too, so
-     * a restart is never followed by drain or movement in the same frame
-     * and a cancel never changes gameplay.
+     * The frame time is still measured every frame while paused or while
+     * the restart confirmation is open, so the first frame after resuming
+     * only covers that frame, not the whole wait. The frame that lifts an
+     * automatic pause is not drained at all (see processEvents()).
      */
-    if (!paused && !restartConfirmationOpen && !restartConfirmationResolved) {
-      update();
-    }
-
-    render();
+    runFrame(frameTime);
   }
 
   return 0;
 }
 
+bool Game::runFrame(float deltaTime) {
+  this->deltaTime = deltaTime;
+
+  const bool skipUpdate = processEvents();
+
+  /*
+   * The frame that confirms or cancels a restart skips update() too, so
+   * a restart is never followed by drain or movement in the same frame
+   * and a cancel never changes gameplay. So does any frame in which the
+   * automatic pause was active, including the one that lifts it.
+   */
+  if (!manuallyPaused && !isAutoPaused() && !restartConfirmationOpen &&
+      !skipUpdate) {
+    update();
+  }
+
+  render();
+
+  return running;
+}
+
 bool Game::processEvents() {
   bool restartConfirmationResolved = false;
+
+  /*
+   * After an inactive period, the window events that end it may arrive in
+   * the same call as those that started it, and the frame time may then
+   * include the whole inactive period. Any frame that saw the automatic
+   * pause skips its update, so that time is never drained.
+   */
+  bool autoPauseSeen = isAutoPaused();
 
   SDL_Event event;
 
@@ -155,6 +176,11 @@ bool Game::processEvents() {
     if (event.type == SDL_QUIT) {
       FL_LOG_DEBUG("Game", "Window close requested.");
       running = false;
+    }
+
+    if (event.type == SDL_WINDOWEVENT) {
+      handleWindowEvent(event.window);
+      autoPauseSeen = autoPauseSeen || isAutoPaused();
     }
 
     /*
@@ -193,11 +219,15 @@ bool Game::processEvents() {
         }
 
         if (key == SDL_SCANCODE_P) {
-          paused = !paused;
-          FL_LOG_DEBUG("Game", (paused ? "Paused." : "Resumed."));
+          manuallyPaused = !manuallyPaused;
+          FL_LOG_DEBUG("Game", (manuallyPaused ? "Paused." : "Resumed."));
         }
 
-        if (!paused && key == SDL_SCANCODE_E) {
+        /*
+         * A frame that saw the automatic pause ignores interaction, even
+         * after the window became active again earlier in this frame.
+         */
+        if (!manuallyPaused && !autoPauseSeen && key == SDL_SCANCODE_E) {
           FL_LOG_DEBUG("Game", "Interaction requested at ("
                                    << playerPosition.x << ", "
                                    << playerPosition.y << ").");
@@ -225,7 +255,47 @@ bool Game::processEvents() {
     }
   }
 
-  return restartConfirmationResolved;
+  return restartConfirmationResolved || autoPauseSeen;
+}
+
+void Game::handleWindowEvent(const SDL_WindowEvent& event) {
+  const bool wasAutoPaused = isAutoPaused();
+
+  switch (event.event) {
+  case SDL_WINDOWEVENT_FOCUS_LOST:
+    windowFocusLost = true;
+    break;
+  case SDL_WINDOWEVENT_FOCUS_GAINED:
+    windowFocusLost = false;
+    break;
+  case SDL_WINDOWEVENT_MINIMIZED:
+    windowMinimized = true;
+    break;
+  /*
+   * A minimized window that was maximized before may come back as
+   * maximized instead of restored.
+   */
+  case SDL_WINDOWEVENT_RESTORED:
+  case SDL_WINDOWEVENT_MAXIMIZED:
+    windowMinimized = false;
+    break;
+  default:
+    return;
+  }
+
+  /*
+   * Only actual transitions are logged, so repeated window events log
+   * nothing.
+   */
+  if (isAutoPaused() != wasAutoPaused) {
+    FL_LOG_DEBUG("Game",
+                 (isAutoPaused() ? "Auto-paused: window inactive."
+                                 : "Auto-pause lifted: window active again."));
+  }
+}
+
+bool Game::isAutoPaused() const {
+  return windowFocusLost || windowMinimized;
 }
 
 void Game::update() {
@@ -242,7 +312,7 @@ void Game::update() {
 }
 
 void Game::updatePlayer() {
-  const Uint8* keyboardState = SDL_GetKeyboardState(nullptr);
+  const Uint8* keyboardState = keyboardStateSource(nullptr);
 
   constexpr float PLAYER_SPEED = 2.5f;
 
@@ -357,7 +427,12 @@ void Game::restartRoom() {
   for (RechargeCrystal* crystal : crystals) { crystal->reset(); }
 
   lockedFeedbackTimer = 0.0f;
-  paused = false;
+
+  /*
+   * The restart clears only the manual pause. The automatic pause follows
+   * the window state, which a restart does not change.
+   */
+  manuallyPaused = false;
 
   /*
    * Move the light right away, so the next rendered frame and any

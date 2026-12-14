@@ -16,6 +16,8 @@ Energy management is intended to introduce strategic decisions and exploration t
 
 The system must support different level durations and difficulties through level-specific initial energy and recharge crystal placement.
 
+> **Scope of Prototype 0.0.8:** level-specific initial energy and crystal placement are deferred to a later milestone and are not implemented. Prototype 0.0.8 uses the default initial energy of 100 units and a single fixed room (see Section 18.4).
+
 ## 2. Energy Model
 
 The lantern maintains two primary values:
@@ -55,6 +57,8 @@ Examples:
 The system must not assume that every level starts with a fully charged lantern.
 
 Initial energy must be restored when restarting a level.
+
+> **Scope of Prototype 0.0.8:** level-specific initial energy and crystal placement are deferred to a later milestone and are not implemented. Prototype 0.0.8 uses the default initial energy of 100 units and a single fixed room (see Section 18.4).
 
 ## 3. Energy Consumption
 
@@ -315,6 +319,8 @@ Levels may vary in length, complexity, initial energy, and available recharge so
 
 The system must not assume a universal level duration or automatically change the global consumption rate based on level length.
 
+> **Scope of Prototype 0.0.8:** level-specific initial energy and crystal placement are deferred to a later milestone and are not implemented. Prototype 0.0.8 uses the default initial energy of 100 units and a single fixed room (see Section 18.4).
+
 ## 9. Initial Balance Parameters
 
 The following values are approved as the initial configuration for Prototype 0.0.8.
@@ -324,7 +330,7 @@ They are starting points for implementation and playtesting, not final balance c
 | Parameter               |        Initial Value | Status                    |
 | ----------------------- | -------------------: | ------------------------- |
 | Maximum Energy          |            100 units | Design baseline           |
-| Initial Energy          | 100 units by default | Configurable per level    |
+| Initial Energy          | 100 units by default | Per level: deferred (§8) |
 | Energy Consumption Rate |    0.20 units/second | Provisional               |
 | Low Energy Threshold    |                  20% | Approved initial value    |
 | Illumination Radius     |             Constant | Design decision           |
@@ -679,12 +685,64 @@ The crystal halos are rendered exactly as before: their radius, colors, alpha an
 - Animated or audio warnings.
 - Level-specific initial energy and crystal placement (Sections 2.2 and 8).
 
+## 18. Implementation Status — FL-07
+
+This section records what FL-07 — Testing, Quality & CI delivered. It does not change any approved rule: energy, lighting, interaction and recharge behave as described in Sections 12 to 17.
+
+### 18.1 Automated Tests
+
+- Unit tests cover `Lantern`, `LightingSystem`, `InteractionSystem` and the interactive objects through their public APIs.
+- Integration tests drive the real `Game` frame by frame, with SDL's dummy video driver, the software renderer, simulated events and a fixed frame time, and check what the player sees: the HUD, the lighting, the objects and the room's outcome.
+- The lantern keeps its energy in double precision, so continuous drain gives the same result at any frame rate (Section 3.1), while its public API still uses `float`.
+
+### 18.2 Automatic Pause
+
+Section 3.2 requires consumption to stop whenever gameplay is not active. Besides the manual pause (`P`), the game now pauses automatically while its window is inactive:
+
+| Window event                     | Effect                                  |
+| -------------------------------- | --------------------------------------- |
+| Focus lost                       | Automatic pause (focus reason)          |
+| Minimized                        | Automatic pause (minimized reason)      |
+| Focus gained                     | Clears the focus reason only            |
+| Restored, or maximized           | Clears the minimized reason only        |
+
+- The two reasons are tracked separately, so regaining the focus never resumes a minimized window, whatever the order of the events.
+- The automatic pause is independent of the manual pause. Ending it never resumes a game paused with `P`.
+- While either pause is active, energy consumption, movement, interactions, mechanisms and timers stop.
+- The restart confirmation works during an automatic pause. A restart clears only the manual pause, since the automatic pause follows the window state.
+- Repeated window events have no further effect.
+- Any frame in which the automatic pause was active, including the one that ends it, skips its gameplay update. The time the window spent inactive, which that frame's time may include, is never drained. No limit is applied to the frame time.
+
+### 18.3 Continuous Integration
+
+Every push and pull request to `main` checks the formatting of all C++ sources and tests, and builds and runs every test in Release with debug logs both disabled and enabled.
+
+### 18.4 Scope of Prototype 0.0.8
+
+Prototype 0.0.8 covers the energy system, the energy-dependent lighting, recharge crystals, the energy HUD, the depleted state and their integration in a single fixed room.
+
+Level-specific initial energy and crystal placement (Sections 2.2 and 8) are outside the scope of Prototype 0.0.8 and are reserved for a later milestone. The approved rules in those sections remain the design target, but the current implementation does not provide them: the lantern always starts with the default initial energy, and the room has one `Blue` crystal at a fixed position (Section 15.2).
+
+## 19. Validation Status — FL-07.4
+
+This section records the validation state of Prototype 0.0.8. It does not change any approved rule.
+
+| Kind                    | Status                                                                              |
+| ----------------------- | ----------------------------------------------------------------------------------- |
+| Automated tests         | 98 cases (63 unit, 35 integration), passing locally with debug logs disabled and enabled (Section 18.1). |
+| Continuous integration  | Configured (Section 18.3); not run on GitHub yet.                                   |
+| Manual validation       | Completed: 12/12 manual tests PASS.                                                 |
+
+The [manual validation checklist](../testing/manual-validation.md) describes the manual tests, organized by area, with their setup, steps, expected results and pass criteria, and records their results. It also lists the behaviors that are covered only by automated tests. All 12 manual tests were executed and passed; their observations are recorded there.
+
+The initial balance values (Section 9) remain pending playtesting; the manual validation checks that the implementation behaves as designed, not whether the balance is final.
+
 ---
 
 **Document Status:** Approved for Prototype 0.0.8 implementation planning.  
-**Next Milestones:** Level-specific initial energy and crystal placement.
+**Next Milestones:** Level-specific initial energy and crystal placement, after Prototype 0.0.8 (see Section 18.4).
 
-**Implementation Status:** FL-02 — Implement Lantern Energy System implemented (see Section 12). FL-08 — Implement Room Restart implemented (see Section 13). FL-03 — Integrate Energy with Lighting System implemented (see Section 14). FL-04 — Implement Recharge Crystals implemented (see Section 15). FL-05 — Crystal Visual Behavior implemented (see Section 16). FL-06 — HUD & Depleted State implemented (see Section 17).
+**Implementation Status:** FL-02 — Implement Lantern Energy System implemented (see Section 12). FL-08 — Implement Room Restart implemented (see Section 13). FL-03 — Integrate Energy with Lighting System implemented (see Section 14). FL-04 — Implement Recharge Crystals implemented (see Section 15). FL-05 — Crystal Visual Behavior implemented (see Section 16). FL-06 — HUD & Depleted State implemented (see Section 17). FL-07 — Testing, Quality & CI implemented (see Section 18). FL-07.4 — Manual validation completed, 12/12 manual tests passed (see Section 19).
 
 ---
 

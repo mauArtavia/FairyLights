@@ -38,6 +38,16 @@ FL-05 — Crystal Visual Behavior is implemented. Crystals glow and have a soft 
 
 FL-06 — HUD & Depleted State is implemented. An energy bar shows the lantern's charge and warns when it runs low, and a small residual glow marks the player's position once the lantern is depleted.
 
+FL-07 — Testing, Quality & CI is implemented. Unit and integration tests run with CTest, the game pauses automatically while its window is inactive, and a CI workflow builds, tests and checks the formatting of every change.
+
+FL-07.4 — Manual Validation is complete. The 12 manual tests of the [manual validation checklist](docs/testing/manual-validation.md) were executed in the real game and passed. They complement the 98 automated test cases (63 unit and 35 integration).
+
+#### Scope of 0.0.8
+
+Prototype 0.0.8 covers the lantern energy system, the energy-dependent lighting, recharge crystals, the energy HUD, the depleted state, and their integration in a single fixed room. Its 98 automated test cases pass locally, and its 12 manual tests were executed and passed. The CI workflow has not run on GitHub yet. The lantern always starts with the default initial energy of 100 units, and the room's single crystal has a fixed position and color.
+
+Level-specific initial energy and crystal placement, described in the design document, are outside the current scope and reserved for a later milestone. They are not implemented.
+
 The project currently provides:
 
 - C++17 project configuration
@@ -86,6 +96,7 @@ The project currently provides:
 - Energy HUD bar with a low-energy mark, warning colors and a `!` indicator while energy is low
 - Residual glow beneath the player while the lantern is depleted, purely visual
 - Pause and resume using the `P` key
+- Automatic pause while the window is unfocused or minimized
 - Full room restart using the `R` key, confirmed with `Enter` or cancelled with `Esc`
 
 The current prototype renders an `8 × 6` isometric room using `64 × 32` tiles.
@@ -99,6 +110,8 @@ Objects are only visible when the light intensity at their position meets their 
 The lantern drains energy every frame while the game is active, whether or not the player moves. A fully charged lantern takes about 500 seconds (8 minutes and 20 seconds) to deplete. Recharges recover a fraction of the missing energy rather than of the maximum capacity, and never exceed the maximum.
 
 Pressing `P` pauses or resumes the game. While paused, energy drain, player movement, interactions, mechanisms, and timers stop, while rendering and event processing continue, so the window can still be closed. Time spent paused is never drained when the game resumes.
+
+The game also pauses automatically while its window loses the focus or is minimized, and resumes once the window is focused and restored again. The automatic pause is independent of `P`: if the game was paused with `P`, it stays paused when the window becomes active again, and only `P` resumes it. The frame that resumes from the automatic pause does not drain any energy, so the time the window spent inactive is never consumed. The restart confirmation works the same way during an automatic pause; a restart clears only the manual pause.
 
 Pressing `R` opens a restart confirmation, shown in the window title, even while the game is paused. While it is open, gameplay and energy drain stop and only `Enter` and `Esc` are handled. `Enter` restores the player's starting position, the lantern's initial energy, the switch, the exit, the recharge crystal, and the locked-exit feedback, and leaves the game unpaused. `Esc` closes the confirmation without changing anything, keeping the previous pause state.
 
@@ -191,9 +204,7 @@ Introduced the first environmental puzzle, connecting the player, the room, and 
 
 ### Next Steps
 
-The remaining work for Prototype 0.0.8 is described in the [Lantern Energy System](docs/design/lantern-energy.md) design document:
-
-- Level-specific initial energy and crystal placement
+Level-specific initial energy and crystal placement, described in the [Lantern Energy System](docs/design/lantern-energy.md) design document, are reserved for a later milestone (see [Scope of 0.0.8](#scope-of-008)).
 
 ## Development Rules
 
@@ -208,7 +219,7 @@ The remaining work for Prototype 0.0.8 is described in the [Lantern Energy Syste
 ### Requirements
 
 - C++17 compatible compiler
-- CMake 3.16 or newer
+- CMake 3.16 or newer (3.20 or newer to run the tests with `ctest --test-dir`)
 - SDL2 development libraries, version 2.0.18 or newer
 - Git
 
@@ -239,6 +250,35 @@ cmake --build build
 ./build/FairyLights
 ```
 
+### Run the tests
+
+The automated tests live in `tests/` and use CTest, without external test frameworks. They are built together with the game, unless the build is configured with `-DBUILD_TESTING=OFF`, and they need no display or GPU.
+
+- **Unit tests** (label `unit`) cover each component through its public API, without SDL.
+- **Integration tests** (label `integration`, `GameIntegrationTests`) drive the real game frame by frame with SDL's dummy video driver and software renderer, simulated key presses and a fixed frame time.
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
+
+To run only one kind of test, filter by label: `ctest --test-dir build -L unit` or `ctest --test-dir build -L integration`.
+
+The tests do not depend on debug logs, so the same commands work after configuring with `-DFAIRY_LIGHTS_DEBUG_LOGS=ON`.
+
+Each test executable can also be run on its own, and accepts the name of a single test case:
+
+```bash
+./build/tests/LanternTests
+./build/tests/LanternTests drainStopsAtZero
+./build/tests/GameIntegrationTests completeRoom
+```
+
+### Manual validation
+
+The automated tests do not judge how the game looks and feels, or how it reacts to a real keyboard and window manager. The [manual validation checklist](docs/testing/manual-validation.md) covers those aspects, with exact steps, expected results and a results table. All 12 manual tests were executed and passed.
+
 ### Controls
 
 | Key             | Action                                  |
@@ -263,7 +303,7 @@ Logs are written to the standard error stream, one line per event:
 
 ```text
 [DEBUG] [Game] Room restart requested.
-[DEBUG] [Lantern] Energy level 85%: 84.0 (84.0%), intensity 0.98.
+[DEBUG] [Lantern] Energy level 85%: 85.0 (85.0%), intensity 0.99.
 [DEBUG] [RechargeCrystal] Crystal consumed: Blue (25%).
 [DEBUG] [Lantern] Recharge 25%: 50.0 -> 62.5.
 ```
@@ -279,9 +319,19 @@ The CI workflow runs on:
 - Pushes to the `main` branch
 - Pull requests targeting the `main` branch
 
-The workflow uses Ubuntu 24.04, installs the required development dependencies, configures the project using CMake, and builds the executable.
+The workflow uses Ubuntu 24.04 and, in a clean environment:
 
-This helps ensure that changes can be compiled in a clean environment.
+1. Checks the formatting of every tracked C++ source, header and test with `clang-format`.
+2. Configures and builds a Release build with tests enabled and debug logs disabled, then runs every test with CTest.
+3. Configures and builds a Release build with tests and debug logs enabled, then runs every test again.
+
+The workflow fails if the formatting check, either build, or any test fails.
+
+To run the formatting check locally:
+
+```bash
+git ls-files -z '*.cpp' '*.h' | xargs -0 clang-format --dry-run -Werror
+```
 
 ## License
 
@@ -310,8 +360,8 @@ It also coordinates the systems and room objects:
 - Draws only the objects that receive enough light to be visible
 - Owns the `Lantern`, drains it every active frame, and passes its light intensity to the `LightingSystem`
 - Recharges the lantern when a crystal is collected and updates the lighting at once
-- Toggles the pause state with `P` and skips gameplay updates while paused
-- Restarts the room after a confirmation, resetting the player, the lantern, the switch, and the exit in place
+- Toggles the manual pause with `P`, pauses automatically while the window is unfocused or minimized, and skips gameplay updates while either pause is active
+- Restarts the room after a confirmation, resetting the player, the lantern, the switch, the exit, the recharge crystals, and the locked-exit feedback in place
 - Draws the energy HUD from the lantern's current state, and the player's residual glow while the lantern is depleted
 
 ### Lantern
@@ -392,8 +442,10 @@ FairyLights/
 │   └── workflows/
 │       └── ci.yml
 ├── docs/
-│   └── design/
-│       └── lantern-energy.md
+│   ├── design/
+│   │   └── lantern-energy.md
+│   └── testing/
+│       └── manual-validation.md
 ├── src/
 │   ├── main.cpp
 │   └── game/
@@ -416,6 +468,14 @@ FairyLights/
 │           ├── InteractionSystem.h
 │           ├── LightingSystem.cpp
 │           └── LightingSystem.h
+├── tests/
+│   ├── CMakeLists.txt
+│   ├── TestSupport.h
+│   ├── LanternTests.cpp
+│   ├── LightingSystemTests.cpp
+│   ├── InteractionSystemTests.cpp
+│   ├── InteractiveObjectsTests.cpp
+│   └── GameIntegrationTests.cpp
 ├── .vscode/
 │   └── settings.json
 ├── .clang-format

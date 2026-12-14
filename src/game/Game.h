@@ -27,12 +27,26 @@
 class Game {
   public:
     /**
+     * @brief Function that returns the current keyboard state.
+     *
+     * Same signature as SDL_GetKeyboardState: it returns an array indexed
+     * by SDL_Scancode, where a non-zero value means the key is held.
+     */
+    using KeyboardStateSource = const Uint8* (*)(int*);
+
+    /**
      * @brief Constructs a Game instance.
      *
      * The constructor only establishes the initial object state.
      * SDL resources are initialized explicity through initialize().
+     *
+     * @param keyboardStateSource Function used to read the held movement
+     * keys. The game uses SDL_GetKeyboardState; the automated tests pass
+     * their own function, since SDL does not update its keyboard state
+     * from simulated events.
      */
-    Game();
+    explicit Game(
+        KeyboardStateSource keyboardStateSource = SDL_GetKeyboardState);
 
     /**
      * @brief Releases resources owned by the Game instance.
@@ -56,23 +70,62 @@ class Game {
      */
     int run();
 
+    /**
+     * @brief Runs a single iteration of the game loop.
+     *
+     * Processes the pending events, updates the gameplay unless it is
+     * paused (manually or automatically), the restart confirmation is open,
+     * or the events require skipping this frame's update (see
+     * processEvents()), and renders the frame. run() calls it once per
+     * frame with the measured frame time.
+     *
+     * Requires a successful call to initialize().
+     *
+     * @param deltaTime Time covered by this frame, in seconds.
+     * @return true if the game keeps running, false once it should end.
+     */
+    bool runFrame(float deltaTime);
+
   private:
     /**
      * @brief Processes pending SDL events.
      *
      * Once a restart confirmation is confirmed or cancelled, the remaining
-     * key events of the same call are ignored; SDL_QUIT is still handled.
+     * key events of the same call are ignored; SDL_QUIT and window events
+     * are still handled.
      *
-     * @return true if a restart confirmation was confirmed or cancelled
-     * while processing the events, false otherwise.
+     * @return true if this frame's gameplay update must be skipped even if
+     * the game is no longer paused: a restart confirmation was confirmed or
+     * cancelled, or the automatic pause was active at some point while
+     * processing the events. In the latter case the frame time may include
+     * time the window spent inactive, which must never be drained.
      */
     bool processEvents();
+
+    /**
+     * @brief Tracks the window state behind the automatic pause.
+     *
+     * Losing the focus or minimizing the window sets its reason; gaining
+     * the focus clears only the focus reason, and restoring or maximizing
+     * the window clears only the minimized reason. Repeated events are
+     * harmless, and other window events are ignored.
+     *
+     * @param event The window event to handle.
+     */
+    void handleWindowEvent(const SDL_WindowEvent& event);
+
+    /**
+     * @brief Indicates whether the game is paused because the window is
+     * inactive: it has lost the focus or is minimized.
+     */
+    bool isAutoPaused() const;
 
     /**
      * @brief Updates the gameplay state for the current frame.
      *
      * Drains the lantern and updates the player, lighting, mechanisms
-     * and exit. It is skipped entirely while the game is paused or the
+     * and exit. It is skipped entirely while the game is paused, manually
+     * or automatically, or the
      * restart confirmation is open.
      */
     void update();
@@ -248,10 +301,11 @@ class Game {
      * @brief Restores the room to its initial state.
      *
      * Restores the player position, the lantern energy, the switch, the
-     * exit, the recharge crystals, the locked-exit feedback and the pause
-     * state, then updates the lighting so the next frame already reflects
+     * exit, the recharge crystals, the locked-exit feedback and the manual
+     * pause, then updates the lighting so the next frame already reflects
      * them. The room objects are reset in place, so the pointers to them
-     * stay valid.
+     * stay valid. The automatic pause is kept, since it follows the
+     * window state.
      */
     void restartRoom();
 
@@ -271,18 +325,36 @@ class Game {
     bool running;
 
     /**
-     * @brief Indicates whether gameplay is paused.
+     * @brief Indicates whether the player paused the game with P.
      *
      * While paused, events are still processed and frames are still
-     * rendered, but gameplay updates and interactions are skipped.
+     * rendered, but gameplay updates and interactions are skipped. It is
+     * independent of the automatic pause: only P and a room restart change
+     * it.
      */
-    bool paused = false;
+    bool manuallyPaused = false;
+
+    /**
+     * @brief Indicates whether the window has lost the keyboard focus.
+     *
+     * One of the two reasons for the automatic pause. The window is assumed
+     * to be focused until SDL reports otherwise.
+     */
+    bool windowFocusLost = false;
+
+    /**
+     * @brief Indicates whether the window is minimized.
+     *
+     * The other reason for the automatic pause. It is tracked apart from the
+     * focus, so regaining the focus never resumes a minimized window.
+     */
+    bool windowMinimized = false;
 
     /**
      * @brief Indicates whether the restart confirmation is open.
      *
      * While open, only Enter (confirm) and Esc (cancel) are handled and
-     * gameplay updates are skipped. It is independent of paused, so
+     * gameplay updates are skipped. It is independent of both pauses, so
      * cancelling keeps the pause state from before it was opened.
      */
     bool restartConfirmationOpen = false;
@@ -540,6 +612,11 @@ class Game {
      * @brief Time elapsed since the previous frame, in seconds.
      */
     float deltaTime;
+
+    /**
+     * @brief Function used to read the held movement keys.
+     */
+    KeyboardStateSource keyboardStateSource;
 };
 
 #endif // FAIRY_LIGHTS_GAME_H

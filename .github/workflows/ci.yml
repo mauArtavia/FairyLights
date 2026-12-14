@@ -1,4 +1,3 @@
-
 name: Fairy Lights CI
 
 on:
@@ -15,7 +14,7 @@ permissions:
 
 jobs:
   build:
-    name: Build (Ubuntu 24.04)
+    name: Build and test (Ubuntu 24.04)
     runs-on: ubuntu-24.04
 
     steps:
@@ -27,14 +26,44 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             build-essential \
+            clang-format \
             cmake \
             libsdl2-dev
 
-      - name: Configure CMake
+      # Checks every tracked C++ source, header and test. Generated build
+      # directories are never tracked, so they are not checked.
+      - name: Check formatting
         run: |
-          cmake -S . -B build \
-            -DCMAKE_BUILD_TYPE=Release
+          clang-format --version
+          git ls-files -z '*.cpp' '*.h' \
+            | xargs -0 clang-format --dry-run -Werror
 
-      - name: Build Fairy Lights
+      - name: Configure (debug logs OFF)
         run: |
-          cmake --build build --parallel 2
+          cmake -S . -B build-logs-off \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_TESTING=ON \
+            -DFAIRY_LIGHTS_DEBUG_LOGS=OFF
+
+      - name: Build (debug logs OFF)
+        run: |
+          cmake --build build-logs-off --parallel 2
+
+      - name: Test (debug logs OFF)
+        run: |
+          ctest --test-dir build-logs-off --output-on-failure --no-tests=error
+
+      - name: Configure (debug logs ON)
+        run: |
+          cmake -S . -B build-logs-on \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_TESTING=ON \
+            -DFAIRY_LIGHTS_DEBUG_LOGS=ON
+
+      - name: Build (debug logs ON)
+        run: |
+          cmake --build build-logs-on --parallel 2
+
+      - name: Test (debug logs ON)
+        run: |
+          ctest --test-dir build-logs-on --output-on-failure --no-tests=error

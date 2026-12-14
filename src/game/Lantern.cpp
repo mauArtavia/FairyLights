@@ -18,11 +18,12 @@ constexpr double TENTHS_PER_UNIT = 10.0;
 /**
  * @brief Distance, in tenths, below which a value counts as an exact tenth.
  *
- * Inputs reach the rounding already converted to their exact decimal
- * value (see toShortestDecimal), so the only error left is the double
- * arithmetic itself: about 1e-13 tenths for energies up to 100. The
- * smallest real excess a float energy near 100 can hold is one float
- * step, about 7.6e-5 tenths. 1e-9 sits safely between both.
+ * The fraction and the maximum reach the rounding already converted to
+ * their exact decimal value (see toShortestDecimal), and the current
+ * energy is kept in double precision, so the only error left is the
+ * double arithmetic itself: about 1e-13 tenths for energies up to 100.
+ * Any excess above 1e-9 tenths (1e-10 units) counts as real and is
+ * rounded up.
  */
 constexpr double EXACT_TENTH_TOLERANCE = 1e-9;
 
@@ -158,10 +159,14 @@ void Lantern::update(float deltaTime) {
   if (!(deltaTime > 0.0f)) return;
   if (isDepleted()) return;
 
-  const float previousEnergy = currentEnergy;
+  const double previousEnergy = currentEnergy;
   const bool wasLowEnergy = Log::DEBUG_ENABLED && isLowEnergy();
 
-  currentEnergy = std::max(0.0f, currentEnergy - DRAIN_RATE * deltaTime);
+  // The energy is kept in double precision, so many small frame-sized
+  // drains add up to the same result as one large drain of the same time.
+  currentEnergy =
+      std::max(0.0, currentEnergy - static_cast<double>(DRAIN_RATE) *
+                                        static_cast<double>(deltaTime));
 
   if (Log::DEBUG_ENABLED) {
     // Consumption is logged when it crosses a 5% threshold. Thresholds are
@@ -169,8 +174,8 @@ void Lantern::update(float deltaTime) {
     // reports the lowest one reached. Reaching a threshold counts.
     constexpr int THRESHOLD_STEPS = 20;
     for (int step = 0; step < THRESHOLD_STEPS; ++step) {
-      const float threshold =
-          maxEnergy * static_cast<float>(step) / THRESHOLD_STEPS;
+      const double threshold =
+          static_cast<double>(maxEnergy) * step / THRESHOLD_STEPS;
       if (previousEnergy > threshold && currentEnergy <= threshold) {
         FL_LOG_DEBUG("Lantern", "Energy level "
                                     << step * 5 << "%: " << currentEnergy
@@ -209,15 +214,15 @@ void Lantern::recharge(float recoveryFraction) {
     return;
   }
 
-  const float previousEnergy = currentEnergy;
+  const double previousEnergy = currentEnergy;
 
-  const double current = toShortestDecimal(currentEnergy);
+  // The current energy already is a double, so it needs no conversion.
+  const double current = currentEnergy;
   const double fraction = toShortestDecimal(recoveryFraction);
   const double maximum = toShortestDecimal(maxEnergy);
   const double recovered = current + fraction * (maximum - current);
 
-  currentEnergy =
-      static_cast<float>(std::min(maximum, roundUpToTenth(recovered)));
+  currentEnergy = std::min(maximum, roundUpToTenth(recovered));
 
   FL_LOG_DEBUG("Lantern",
                "Recharge " << std::setprecision(0) << recoveryFraction * 100.0f
@@ -233,7 +238,7 @@ void Lantern::reset() {
 }
 
 float Lantern::getCurrentEnergy() const {
-  return currentEnergy;
+  return static_cast<float>(currentEnergy);
 }
 
 float Lantern::getMaxEnergy() const {
@@ -241,15 +246,23 @@ float Lantern::getMaxEnergy() const {
 }
 
 float Lantern::getEnergyPercentage() const {
-  return currentEnergy / maxEnergy;
+  return static_cast<float>(currentEnergy / maxEnergy);
 }
 
 bool Lantern::isDepleted() const {
-  return currentEnergy <= 0.0f;
+  return currentEnergy <= 0.0;
 }
 
 bool Lantern::isLowEnergy() const {
-  return !isDepleted() && getEnergyPercentage() <= LOW_ENERGY_THRESHOLD;
+  /*
+   * Compared in double precision against the threshold's decimal value
+   * (0.2, not the float 0.2000000030), so energy just above 20% is never
+   * reported as low because of rounding to float.
+   */
+  static const double threshold = toShortestDecimal(LOW_ENERGY_THRESHOLD);
+
+  return !isDepleted() &&
+         currentEnergy / static_cast<double>(maxEnergy) <= threshold;
 }
 
 float Lantern::getIntensity() const {
